@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kart Telemetry: race details</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%81%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="index.html">Kart Telemetry</a>
+    <nav><a href="index.html" class="active">1. Race details</a><a href="analyze.html">2. Upload &amp; analyse</a></nav>
+  </header>
+  <main>
+    <h1>Race and track details</h1>
+    <p class="lead">Fill in what you know about the session, then upload the zipped Alfano export on the next page. Everything stays in your browser: nothing is uploaded to a server.</p>
+
+    <form id="race-form" class="card" autocomplete="off">
+      <fieldset>
+        <legend>Track</legend>
+        <div class="grid-form">
+          <label>Track name<input name="track" placeholder="e.g. Bayford Meadows"></label>
+          <label>Location<input name="location" placeholder="e.g. Sittingbourne, Kent"></label>
+          <label>Layout / configuration<input name="layout" placeholder="e.g. Club circuit, clockwise"></label>
+          <label>Track length (m)<input name="trackLength" type="number" min="100" step="1" placeholder="e.g. 1100"></label>
+          <label>Track condition<select name="trackCondition"><option value="">–</option><option>Dry</option><option>Damp</option><option>Wet</option><option>Drying</option><option>Green (low grip)</option><option>Rubbered in</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Session</legend>
+        <div class="grid-form">
+          <label>Date<input name="date" type="date"></label>
+          <label>Event<input name="event" placeholder="e.g. Club championship round 6"></label>
+          <label>Session type<select name="sessionType"><option value="">–</option><option>Practice</option><option>Qualifying</option><option>Heat</option><option>Pre-final</option><option>Final</option><option>Test day</option></select></label>
+          <label>Driver<input name="driver" placeholder="e.g. Zach Bayford"></label>
+          <label>Class<input name="className" placeholder="e.g. Junior X30"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Kart and setup</legend>
+        <div class="grid-form">
+          <label>Chassis<input name="chassis" placeholder="e.g. OTK Tony Kart"></label>
+          <label>Engine<input name="engine" placeholder="e.g. IAME X30 Junior"></label>
+          <label>Gearing (front / rear)<input name="gearing" placeholder="e.g. 19 / 81"></label>
+          <label>Engine rev limit (rpm, optional)<input name="revLimit" type="number" min="1000" step="100" placeholder="for gearing advice"></label>
+          <label>Tyres<input name="tyres" placeholder="e.g. Komet K2H, 3rd session"></label>
+          <label>Tyre pressures (bar, cold)<input name="pressures" placeholder="e.g. 0.70 front / 0.72 rear"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Weather</legend>
+        <div class="grid-form">
+          <label>Conditions<select name="weather"><option value="">–</option><option>Sunny</option><option>Overcast</option><option>Light rain</option><option>Heavy rain</option><option>Windy</option></select></label>
+          <label>Air temperature (°C)<input name="airTemp" type="number" step="0.1"></label>
+          <label>Track temperature (°C)<input name="trackTemp" type="number" step="0.1"></label>
+          <label>Wind<input name="wind" placeholder="e.g. 20 km/h from SW"></label>
+        </div>
+        <p class="hint">If the zip contains the Alfano app's weather file, empty weather fields are filled in from it automatically.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Notes</legend>
+        <label class="span-2">Anything else (setup changes, incidents, how the kart felt)<textarea name="notes"></textarea></label>
+      </fieldset>
+      <div class="actions">
+        <button class="btn" type="submit">Save and continue to upload</button>
+        <button class="btn secondary" type="button" id="clear">Clear form</button>
+        <span id="saved" class="saved-note hidden">Saved</span>
+      </div>
+    </form>
+
+    <section class="card" id="history-card">
+      <h2>Previous analyses on this device</h2>
+      <ul class="history" id="history"></ul>
+      <p class="hint" id="history-empty">None yet. Your sessions appear here after you run an analysis.</p>
+    </section>
+  </main>
+  <footer>Works with Alfano 6 / ADA app session exports (per-lap CSVs plus the session summary). Analysis runs entirely in your browser.</footer>
+  <script type="module" src="js/landing.js"></script>
+</body>
+</html>

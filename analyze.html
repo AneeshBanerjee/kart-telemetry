@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kart Telemetry: upload and analyse</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%81%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="index.html">Kart Telemetry</a>
+    <nav><a href="index.html">1. Race details</a><a href="analyze.html" class="active">2. Upload &amp; analyse</a></nav>
+  </header>
+  <main>
+    <h1 id="title">Upload a session</h1>
+    <p class="lead" id="lead">Drop the zipped Alfano session export below. The analysis runs in your browser in a second or two.</p>
+
+    <section class="card no-print" id="details-card">
+      <div class="chart-head"><h3>Race details</h3><a href="index.html">Edit</a></div>
+      <div class="details-strip" id="details"></div>
+    </section>
+
+    <section class="no-print" id="upload-card">
+      <label class="dropzone" id="drop">
+        <input type="file" id="file" accept=".zip,application/zip" hidden>
+        <strong>Drop a session .zip here, or click to choose</strong>
+        <span class="hint">Expected inside: LAP_1_….csv, LAP_2_….csv … and the session summary CSV. lap_theorique.csv, meteo.txt and projection_orthogonale….csv are used when present.</span>
+      </label>
+      <div id="error" class="error hidden" style="margin-top:12px"></div>
+    </section>
+
+    <div id="report" class="hidden">
+      <div id="warnings"></div>
+      <div class="tiles" id="tiles"></div>
+
+      <section class="card">
+        <h2>Recommendations</h2>
+        <ul class="recs" id="recs"></ul>
+      </section>
+
+      <section class="card">
+        <div class="chart-head"><h2>Lap times</h2></div>
+        <p class="sub" id="lap-sub"></p>
+        <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span><span><span class="sw bar-accent"></span>Best of each corner</span><span><span class="sw s-muted"></span>Alfano theoretical (best S1 + best S2)</span></div>
+        <div id="chart-laps"></div>
+        <div class="table-wrap" style="margin-top:14px"><table id="lap-table"></table></div>
+      </section>
+
+      <section class="card">
+        <div class="chart-head"><h2>Where the time goes</h2><span class="hint">Less time lost<span class="ramp"></span>more time lost</span></div>
+        <p class="sub" id="map-sub"></p>
+        <div class="two-col">
+          <div id="chart-map"></div>
+          <div class="table-wrap"><table id="seg-table"></table></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="chart-head">
+          <h2>Speed trace</h2>
+          <label class="no-print" style="flex-direction:row;align-items:center;gap:8px">Compare best lap with
+            <select id="compare"></select>
+          </label>
+        </div>
+        <p class="sub">Hover to read speeds and the running gap at any point on the lap.</p>
+        <div class="legend" id="trace-legend"></div>
+        <div id="chart-trace"></div>
+      </section>
+
+      <section class="card">
+        <h2>Corner by corner</h2>
+        <p class="sub">Minimum speed in each corner on every representative lap. The orange bar is the highest minimum speed you reached there.</p>
+        <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span><span><span class="sw bar-accent"></span>Best minimum speed</span></div>
+        <div id="chart-min"></div>
+        <h3 style="margin-top:18px">Braking and cornering on your best lap vs. your best pass</h3>
+        <div class="table-wrap"><table id="corner-table"></table></div>
+        <p class="hint">Braking point = where speed peaks before the corner. Exit speed is 40 m after the slowest point. Distances are metres from the timing line.</p>
+      </section>
+
+      <section class="card" id="method">
+        <h2>How this is worked out</h2>
+        <p class="sub" style="margin:0">Each lap's GPS trace is resampled onto a common 1 m distance grid. Corners are found automatically as the slowest points on your best lap; each corner runs from the speed peak before it (where braking starts) to the speed peak after it. Your fastest time through every corner, from any lap, is added up to give the best-of-each-corner lap. Laps more than 7% slower than your best (in/out laps, spins) and incomplete laps are left out. <span id="files-used"></span></p>
+      </section>
+
+      <div class="actions no-print">
+        <button class="btn" id="print">Print / save as PDF</button>
+        <button class="btn secondary" id="again">Analyse another session</button>
+      </div>
+    </div>
+  </main>
+  <footer>Analysis runs entirely in your browser. Nothing is uploaded.</footer>
+  <script src="vendor/jszip.min.js"></script>
+  <script type="module" src="js/analyze.js"></script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+// Small SVG chart helpers. No dependencies.
+
+const NS = 'http://www.w3.org/2000/svg';
+
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function scale(d0, d1, r0, r1) {
+  const f = (v) => r0 + ((v - d0) / (d1 - d0 || 1)) * (r1 - r0);
+  f.domain = [d0, d1];
+  return f;
+}
+
+function niceTicks(lo, hi, count = 5) {
+  const span = hi - lo;
+  const raw = span / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= count) || mag * 10;
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+let tipEl;
+function tip() {
+  if (!tipEl) {
+    tipEl = document.createElement('div');
+    tipEl.className = 'chart-tip';
+    document.body.appendChild(tipEl);
+  }
+  return tipEl;
+}
+function showTip(html, evt) {
+  const t = tip();
+  t.innerHTML = html;
+  t.style.display = 'block';
+  const pad = 14;
+  let x = evt.clientX + pad;
+  let y = evt.clientY + pad;
+  const r = t.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 8) x = evt.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 8) y = evt.clientY - r.height - pad;
+  t.style.left = x + 'px';
+  t.style.top = y + 'px';
+}
+function hideTip() {
+  if (tipEl) tipEl.style.display = 'none';
+}
+
+function frame(container, w, h, m) {
+  container.innerHTML = '';
+  const svg = el('svg', { viewBox: `0 0 ${w} ${h}`, class: 'chart', role: 'img' }, container);
+  return { svg, iw: w - m.l - m.r, ih: h - m.t - m.b, g: el('g', { transform: `translate(${m.l},${m.t})` }, svg) };
+}
+
+function axes(g, x, y, iw, ih, { xTicks, yTicks, xLabel, yLabel, xFmt = (v) => v, yFmt = (v) => v, grid = 'y' }) {
+  const ag = el('g', { class: 'axis' }, g);
+  for (const v of yTicks) {
+    const yy = y(v);
+    if (grid.includes('y')) el('line', { x1: 0, x2: iw, y1: yy, y2: yy, class: 'grid' }, ag);
+    el('text', { x: -8, y: yy, 'text-anchor': 'end', 'dominant-baseline': 'middle' }, ag).textContent = yFmt(v);
+  }
+  for (const v of xTicks) {
+    const xx = x(v);
+    if (grid.includes('x')) el('line', { x1: xx, x2: xx, y1: 0, y2: ih, class: 'grid' }, ag);
+    el('text', { x: xx, y: ih + 16, 'text-anchor': 'middle' }, ag).textContent = xFmt(v);
+  }
+  el('line', { x1: 0, x2: iw, y1: ih, y2: ih, class: 'baseline' }, ag);
+  if (xLabel) el('text', { x: iw / 2, y: ih + 34, 'text-anchor': 'middle', class: 'axis-label' }, ag).textContent = xLabel;
+  if (yLabel) el('text', { x: -ih / 2, y: -44, transform: 'rotate(-90)', 'text-anchor': 'middle', class: 'axis-label' }, ag).textContent = yLabel;
+}
+
+const pathD = (xs, ys) => xs.map((x, i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${ys[i].toFixed(1)}`).join('');
+
+// 1. Lap times
+export function lapTimesChart(container, r) {
+  const m = { l: 56, r: 175, t: 16, b: 44 };
+  const { svg, g, iw, ih } = frame(container, 760, 300, m);
+  const laps = r.lapTimes.filter((l) => l.valid);
+  const vals = laps.map((l) => l.time).concat([r.theoreticalBest]);
+  if (r.alfanoTheoretical) vals.push(r.alfanoTheoretical);
+  const lo = Math.min(...vals) - 0.25;
+  const hi = Math.max(...vals) + 0.25;
+  const x = scale(laps[0].lap - 0.5, laps[laps.length - 1].lap + 0.5, 0, iw);
+  const y = scale(lo, hi, ih, 0);
+  axes(g, x, y, iw, ih, { xTicks: laps.map((l) => l.lap), yTicks: niceTicks(lo, hi, 5), xLabel: 'Lap', yLabel: 'Lap time (s)', yFmt: (v) => v.toFixed(1) });
+  const refs = [{ v: r.theoreticalBest, label: `Best of each corner ${r.theoreticalBest.toFixed(2)}`, cls: 'ref-accent' }];
+  if (r.alfanoTheoretical) refs.push({ v: r.alfanoTheoretical, label: `Alfano theoretical ${r.alfanoTheoretical.toFixed(2)}`, cls: 'ref-muted' });
+  refs.sort((a, b) => a.v - b.v);
+  let lastY = -100;
+  for (const ref of refs.reverse()) {
+    const yy = y(ref.v);
+    el('line', { x1: 0, x2: iw, y1: yy, y2: yy, class: ref.cls }, g);
+    const ly = Math.max(yy, lastY + 14);
+    el('text', { x: iw + 6, y: ly, 'dominant-baseline': 'middle', class: 'label' }, g).textContent = ref.label;
+    lastY = ly;
+  }
+  el('path', { d: pathD(laps.map((l) => x(l.lap)), laps.map((l) => y(l.time))), class: 'line s1 soft' }, g);
+  for (const l of laps) {
+    const isBest = l.lap === r.best.lap;
+    const c = el('circle', { cx: x(l.lap), cy: y(l.time), r: isBest ? 7 : 5, class: isBest ? 'dot s1' : 'dot s1 soft-dot' }, g);
+    el('text', { x: x(l.lap), y: y(l.time) - 12, 'text-anchor': 'middle', class: 'label' }, g).textContent = l.time.toFixed(2);
+    const hit = el('circle', { cx: x(l.lap), cy: y(l.time), r: 16, class: 'hit' }, g);
+    hit.addEventListener('mousemove', (e) =>
+      showTip(`<b>Lap ${l.lap}${isBest ? ' (best)' : ''}</b><br>${l.time.toFixed(2)} s<br>+${(l.time - r.best.time).toFixed(2)} s to best${l.partials.length ? '<br>' + l.partials.map((p, i) => `S${i + 1} ${p.toFixed(2)}`).join(' · ') : ''}`, e)
+    );
+    hit.addEventListener('mouseleave', hideTip);
+    void c;
+  }
+  svg.setAttribute('aria-label', 'Lap times for each representative lap');
+}
+
+// Sequential orange ramp for time lost.
+function lossColor(f) {
+  const a = [253, 227, 211];
+  const b = [184, 71, 15];
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * Math.max(0, Math.min(1, f))));
+  return `rgb(${c.join(',')})`;
+}
+
+// 2. Track map coloured by time lost on the best lap.
+export function trackMap(container, r) {
+  const d = r.N[r.best.lap];
+  const xs = d.x;
+  const ys = d.y;
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const W = 620;
+  const pad = 64;
+  const s = (W - 2 * pad) / Math.max(maxX - minX, maxY - minY);
+  const H = Math.round((maxY - minY) * s + 2 * pad);
+  const w = Math.round((maxX - minX) * s + 2 * pad);
+  container.innerHTML = '';
+  const svg = el('svg', { viewBox: `0 0 ${w} ${H}`, class: 'chart map', role: 'img', 'aria-label': 'Track map coloured by time lost per corner' }, container);
+  const px = (v) => pad + (v - minX) * s;
+  const py = (v) => H - pad - (v - minY) * s;
+  const maxLoss = Math.max(0.1, ...r.segs.map((q) => q.loss));
+  el('path', { d: pathD(xs.map(px), ys.map(py)), class: 'map-outline' }, svg);
+  for (const seg of r.segs) {
+    const idx = [];
+    for (let i = seg.a; i <= seg.b; i++) idx.push(i);
+    const p = el('path', { d: pathD(idx.map((i) => px(xs[i])), idx.map((i) => py(ys[i]))), stroke: lossColor(seg.loss / maxLoss), class: 'map-seg' }, svg);
+    p.addEventListener('mousemove', (e) =>
+      showTip(`<b>${seg.name}</b><br>${seg.loss.toFixed(2)} s lost on lap ${r.best.lap}<br>Best: lap ${seg.bestLap}, ${seg.bestTime.toFixed(2)} s<br>${seg.a}–${seg.b} m`, e)
+    );
+    p.addEventListener('mouseleave', hideTip);
+  }
+  // corner labels on the outside of the turn
+  for (const seg of r.segs.filter((q) => q.isCorner)) {
+    const i = seg.apex;
+    const j0 = Math.max(0, i - 4);
+    const j1 = Math.min(xs.length - 1, i + 4);
+    const dx = px(xs[j1]) - px(xs[j0]);
+    const dy = py(ys[j1]) - py(ys[j0]);
+    const len = Math.hypot(dx, dy) || 1;
+    // normal pointing to the outside: sign of lateral g (positive = right turn in Alfano's convention)
+    const sign = d.gx[i] > 0 ? -1 : 1;
+    const nx = (-dy / len) * sign;
+    const ny = (dx / len) * sign;
+    const off = 22;
+    const lx = px(xs[i]) + nx * off;
+    const ly = py(ys[i]) + ny * off;
+    const t = el('text', { x: lx, y: ly, 'text-anchor': 'middle', 'dominant-baseline': 'middle', class: seg.loss >= 0.05 ? 'label strong' : 'label' }, svg);
+    t.textContent = seg.loss >= 0.03 ? `${seg.name} −${seg.loss.toFixed(2)}` : seg.name;
+  }
+  el('rect', { x: px(xs[0]) - 5, y: py(ys[0]) - 5, width: 10, height: 10, class: 'start-mark' }, svg);
+  el('text', { x: px(xs[0]) + 10, y: py(ys[0]) - 10, class: 'label' }, svg).textContent = 'Timing line';
+  // direction arrow
+  const k = Math.min(15, xs.length - 1);
+  el('path', { d: `M${px(xs[2])},${py(ys[2])}L${px(xs[k])},${py(ys[k])}`, class: 'arrow', 'marker-end': 'url(#arrowhead)' }, svg);
+  const defs = el('defs', {}, svg);
+  const mk = el('marker', { id: 'arrowhead', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0L10,5L0,10z', class: 'arrowhead' }, mk);
+}
+
+// 3. Speed trace + running gap, with crosshair.
+export function speedTrace(container, r, compareLap) {
+  const m = { l: 56, r: 20, t: 26, b: 20 };
+  const W = 900;
+  const { svg, g, iw } = frame(container, W, 470, m);
+  const h1 = 280;
+  const h2 = 120;
+  const gap2 = 40;
+  const best = r.N[r.best.lap];
+  const cmp = compareLap === 'composite' ? null : r.N[compareLap];
+  const series = [
+    { name: 'Best of each corner', spd: r.composite.spd, t: r.composite.t, cls: 's-muted dashed' },
+    cmp ? { name: `Lap ${compareLap}`, spd: cmp.spd, t: cmp.t, cls: 's2' } : null,
+    { name: `Lap ${r.best.lap} (best)`, spd: best.spd, t: best.t, cls: 's1' },
+  ].filter(Boolean);
+  const x = scale(0, r.L, 0, iw);
+  const all = series.flatMap((s) => s.spd);
+  const lo = Math.floor(Math.min(...all) / 10) * 10 - 5;
+  const hi = Math.ceil(Math.max(...all) / 10) * 10 + 5;
+  const y = scale(lo, hi, h1, 0);
+  const xt = niceTicks(0, r.L, 9);
+  axes(g, x, y, iw, h1, { xTicks: xt, yTicks: niceTicks(lo, hi, 5), yLabel: 'Speed (km/h)', xFmt: () => '' });
+  // sector 2 marker
+  if (r.s2At) {
+    el('line', { x1: x(r.s2At), x2: x(r.s2At), y1: 0, y2: h1 + gap2 + h2, class: 'sector-line' }, g);
+    el('text', { x: x(r.s2At) + 4, y: 10, class: 'label muted' }, g).textContent = 'Sector 2';
+  }
+  for (const s of series) el('path', { d: pathD(r.grid.map(x), s.spd.map(y)), class: `line ${s.cls}` }, g);
+  for (const seg of r.segs.filter((q) => q.isCorner)) {
+    const v = Math.min(...series.map((s) => s.spd[seg.apex]));
+    el('text', { x: x(seg.apex), y: y(v) + 16, 'text-anchor': 'middle', class: 'label' }, g).textContent = seg.name;
+  }
+  // gap chart: each lap minus composite
+  const g2 = el('g', { transform: `translate(0,${h1 + gap2})` }, g);
+  const gaps = series.slice(1).map((s) => ({ ...s, gap: s.t.map((t, i) => t - r.composite.t[i]) }));
+  const gAll = gaps.flatMap((s) => s.gap).concat([0]);
+  const glo = Math.min(...gAll);
+  const ghi = Math.max(...gAll) * 1.1 + 0.02;
+  const y2 = scale(glo, ghi, h2, 0);
+  axes(g2, x, y2, iw, h2, { xTicks: xt, yTicks: niceTicks(glo, ghi, 3), xLabel: 'Distance from timing line (m)', yLabel: 'Gap (s)', yFmt: (v) => v.toFixed(2) });
+  el('line', { x1: 0, x2: iw, y1: y2(0), y2: y2(0), class: 'zero' }, g2);
+  for (const s of gaps) el('path', { d: pathD(r.grid.map(x), s.gap.map(y2)), class: `line ${s.cls}` }, g2);
+  el('text', { x: 0, y: -8, class: 'label muted' }, g2).textContent = 'Time behind the best-of-each-corner lap (higher = slower)';
+
+  // crosshair
+  const cross = el('line', { y1: 0, y2: h1 + gap2 + h2, class: 'crosshair', visibility: 'hidden' }, g);
+  const dots = series.map((s) => el('circle', { r: 4, class: `dot ${s.cls.split(' ')[0]}`, visibility: 'hidden' }, g));
+  const overlay = el('rect', { x: 0, y: 0, width: iw, height: h1 + gap2 + h2, class: 'hit' }, g);
+  overlay.addEventListener('mousemove', (e) => {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const loc = pt.matrixTransform(g.getScreenCTM().inverse());
+    const i = Math.max(0, Math.min(r.L, Math.round(x.domain[0] + (loc.x / iw) * r.L)));
+    cross.setAttribute('x1', x(i));
+    cross.setAttribute('x2', x(i));
+    cross.setAttribute('visibility', 'visible');
+    series.forEach((s, k) => {
+      dots[k].setAttribute('cx', x(i));
+      dots[k].setAttribute('cy', y(s.spd[i]));
+      dots[k].setAttribute('visibility', 'visible');
+    });
+    const seg = r.segs.find((q) => i >= q.a && i <= q.b);
+    const rows = series
+      .slice()
+      .reverse()
+      .map((s) => `<span class="sw ${s.cls.split(' ')[0]}"></span>${s.name}: ${s.spd[i].toFixed(1)} km/h${s.t !== r.composite.t ? `, ${(s.t[i] - r.composite.t[i] >= 0 ? '+' : '')}${(s.t[i] - r.composite.t[i]).toFixed(2)} s` : ''}`)
+      .join('<br>');
+    showTip(`<b>${i} m</b>${seg ? ' · ' + seg.name : ''}<br>${rows}`, e);
+  });
+  overlay.addEventListener('mouseleave', () => {
+    cross.setAttribute('visibility', 'hidden');
+    dots.forEach((d2) => d2.setAttribute('visibility', 'hidden'));
+    hideTip();
+  });
+  return series.map((s) => ({ name: s.name, cls: s.cls }));
+}
+
+// 4. Minimum speed per corner, every lap.
+export function minSpeedChart(container, r) {
+  const corners = r.segs.filter((s) => s.isCorner);
+  const m = { l: 56, r: 16, t: 16, b: 40 };
+  const { svg, g, iw, ih } = frame(container, 760, 300, m);
+  const vals = corners.flatMap((c) => r.valid.map((n) => c.perLap[n].minSpeed));
+  const lo = Math.floor(Math.min(...vals) / 5) * 5 - 2;
+  const hi = Math.ceil(Math.max(...vals) / 5) * 5 + 2;
+  const band = iw / corners.length;
+  const x = (i) => band * (i + 0.5);
+  const y = scale(lo, hi, ih, 0);
+  axes(g, (v) => v, y, iw, ih, { xTicks: [], yTicks: niceTicks(lo, hi, 5), yLabel: 'Minimum speed (km/h)', xFmt: () => '' });
+  corners.forEach((c, i) => {
+    el('text', { x: x(i), y: ih + 18, 'text-anchor': 'middle', class: 'axis-tick' }, g).textContent = c.name;
+    el('line', { x1: x(i) - band * 0.3, x2: x(i) + band * 0.3, y1: y(c.bestMinSpeed), y2: y(c.bestMinSpeed), class: 'ref-accent solid' }, g);
+    const others = r.valid.filter((n) => n !== r.best.lap);
+    others.forEach((n, k) => {
+      const jitter = others.length > 1 ? (k / (others.length - 1) - 0.5) * band * 0.36 : 0;
+      const p = c.perLap[n];
+      const dot = el('circle', { cx: x(i) + jitter, cy: y(p.minSpeed), r: 4.5, class: 'dot s1 soft-dot' }, g);
+      dot.addEventListener('mousemove', (e) => showTip(`<b>${c.name}, lap ${n}</b><br>${p.minSpeed.toFixed(1)} km/h minimum`, e));
+      dot.addEventListener('mouseleave', hideTip);
+    });
+    const p = c.perLap[r.best.lap];
+    const bd = el('circle', { cx: x(i), cy: y(p.minSpeed), r: 6.5, class: 'dot s1' }, g);
+    bd.addEventListener('mousemove', (e) => showTip(`<b>${c.name}, lap ${r.best.lap} (best)</b><br>${p.minSpeed.toFixed(1)} km/h minimum<br>Best of session ${c.bestMinSpeed.toFixed(1)} km/h`, e));
+    bd.addEventListener('mouseleave', hideTip);
+  });
+  svg.setAttribute('aria-label', 'Minimum speed in each corner for every lap');
+}
