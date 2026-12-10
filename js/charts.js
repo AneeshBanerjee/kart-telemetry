@@ -298,6 +298,7 @@ function marker(parent, shape, cx, cy, cls) {
 
 // Zoomed GPS line of one corner: every lap faint, two laps highlighted, with phase markers.
 export function cornerLineMap(container, r, s, laps) {
+  const D = (n) => (n === 'ideal' ? s.ideal.d : r.N[n]);
   const [w0, w1] = s.window;
   const idx = [];
   for (let i = w0; i <= w1; i++) idx.push(i);
@@ -321,11 +322,11 @@ export function cornerLineMap(container, r, s, laps) {
   for (const n of r.valid) el('path', { d: pathD(idx.map((i) => px(r.N[n].x[i])), idx.map((i) => py(r.N[n].y[i]))), class: 'faint' }, svg);
   const lineCls = ['s1', 's2'];
   laps.forEach((n, k) => {
-    el('path', { d: pathD(idx.map((i) => px(r.N[n].x[i])), idx.map((i) => py(r.N[n].y[i]))), class: `line ${lineCls[k]}` }, svg);
+    el('path', { d: pathD(idx.map((i) => px(D(n).x[i])), idx.map((i) => py(D(n).y[i]))), class: `line ${lineCls[k]}${n === 'ideal' ? ' ideal' : ''}` }, svg);
   });
   laps.forEach((n, k) => {
     const p = s.phases[n];
-    const d = r.N[n];
+    const d = D(n);
     for (const [shape, i] of [['brake', p.brakeStart], ['apex', p.apexAt], ['power', p.accStart]]) {
       if (i == null) continue;
       marker(svg, shape, px(d.x[i]), py(d.y[i]), lineCls[k]);
@@ -344,8 +345,8 @@ export function cornerLineMap(container, r, s, laps) {
     cursor(i) {
       laps.forEach((n, k) => {
         if (i == null || i < w0 || i > w1) return cursors[k].setAttribute('visibility', 'hidden');
-        cursors[k].setAttribute('cx', px(r.N[n].x[i]));
-        cursors[k].setAttribute('cy', py(r.N[n].y[i]));
+        cursors[k].setAttribute('cx', px(D(n).x[i]));
+        cursors[k].setAttribute('cy', py(D(n).y[i]));
         cursors[k].setAttribute('visibility', 'visible');
       });
     },
@@ -353,7 +354,8 @@ export function cornerLineMap(container, r, s, laps) {
 }
 
 // Stacked speed / braking / throttle traces across one corner, shared crosshair.
-export function cornerTraces(container, r, s, laps, target, onHover) {
+export function cornerTraces(container, r, s, laps, target, onHover, name = (n) => `Lap ${n}`) {
+  const D = (n) => (n === 'ideal' ? s.ideal.d : r.N[n]);
   const [w0, w1] = s.window;
   const grid = [];
   for (let i = w0; i <= w1; i++) grid.push(i);
@@ -379,7 +381,7 @@ export function cornerTraces(container, r, s, laps, target, onHover) {
     let lo = 0;
     let hi = 100;
     if (p.key === 'spd') {
-      const v = laps.flatMap((n) => grid.map((i) => r.N[n].spd[i]));
+      const v = laps.flatMap((n) => grid.map((i) => D(n).spd[i]));
       lo = Math.floor(Math.min(...v) / 5) * 5 - 3;
       hi = Math.ceil(Math.max(...v) / 5) * 5 + 3;
     }
@@ -405,13 +407,13 @@ export function cornerTraces(container, r, s, laps, target, onHover) {
       .reverse()
       .forEach((n) => {
         const k = laps.indexOf(n);
-        el('path', { d: pathD(grid.map(x), grid.map((i) => y(r.N[n][p.key][i]))), class: `line ${lineCls[k]}` }, pg);
+        el('path', { d: pathD(grid.map(x), grid.map((i) => y(D(n)[p.key][i]))), class: `line ${lineCls[k]}${n === 'ideal' ? ' ideal' : ''}` }, pg);
       });
     // markers
     laps.forEach((n, k) => {
       const ph = s.phases[n];
       const at = p.key === 'spd' ? [['brake', ph.brakeStart], ['apex', ph.apexAt], ['power', ph.accStart]] : p.key === 'brk' ? [['brake', ph.brakeStart]] : [['power', ph.accStart]];
-      for (const [shape, i] of at) if (i != null && i >= w0 && i <= w1) marker(pg, shape, x(i), y(r.N[n][p.key][i]), lineCls[k]);
+      for (const [shape, i] of at) if (i != null && i >= w0 && i <= w1) marker(pg, shape, x(i), y(D(n)[p.key][i]), lineCls[k]);
     });
     top += p.h + gap;
   });
@@ -430,7 +432,7 @@ export function cornerTraces(container, r, s, laps, target, onHover) {
     cross.setAttribute('visibility', 'visible');
     onHover && onHover(i);
     const rows = laps
-      .map((n, k) => `<span class="sw ${lineCls[k]}"></span>Lap ${n}: ${r.N[n].spd[i].toFixed(1)} km/h · brake ${Math.round(r.N[n].brk[i])}% · throttle ${Math.round(r.N[n].thr[i])}% · ${(r.N[n].acc[i] >= 0 ? '+' : '') + r.N[n].acc[i].toFixed(2)} g`)
+      .map((n, k) => `<span class="sw ${lineCls[k]}"></span>${name(n)}: ${D(n).spd[i].toFixed(1)} km/h · brake ${Math.round(D(n).brk[i])}% · throttle ${Math.round(D(n).thr[i])}% · ${(D(n).acc[i] >= 0 ? '+' : '') + D(n).acc[i].toFixed(2)} g`)
       .join('<br>');
     showTip(`<b>${i} m</b><br>${rows}`, e);
   });

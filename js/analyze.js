@@ -191,10 +191,11 @@ function deepDive(r, startCorner) {
   const selB = $('dd-b');
   const lapLabel = (n) => `Lap ${n} (${f2(r.lapTimes.find((l) => l.lap === n).time)} s)${n === r.best.lap ? ' best' : ''}`;
   selA.innerHTML = r.valid.map((n) => `<option value="${n}">${lapLabel(n)}</option>`).join('');
-  selB.innerHTML = selA.innerHTML;
+  selB.innerHTML = `<option value="ideal">Ideal (your best entry + best exit)</option>` + selA.innerHTML;
+  const nm = (n) => (n === 'ideal' ? 'the ideal' : `Lap ${n}`);
   const defaultB = (s, a) => (s.bestLap !== a ? s.bestLap : r.valid.filter((n) => n !== a).sort((x, y) => s.times[x] - s.times[y])[0]);
   let A = r.best.lap;
-  let B = defaultB(cur, A);
+  let B = 'ideal';
 
   $('dd-tabs').innerHTML = corners
     .map((s) => `<button data-c="${s.name}">${s.name}${s.loss >= 0.03 ? `<span class="l">−${f2(s.loss)}</span>` : ''}</button>`)
@@ -202,7 +203,6 @@ function deepDive(r, startCorner) {
   $('dd-tabs').querySelectorAll('button').forEach((b) =>
     b.addEventListener('click', () => {
       cur = corners.find((s) => s.name === b.dataset.c);
-      B = defaultB(cur, A);
       draw();
     })
   );
@@ -212,7 +212,7 @@ function deepDive(r, startCorner) {
     draw();
   };
   selB.onchange = () => {
-    B = +selB.value;
+    B = selB.value === 'ideal' ? 'ideal' : +selB.value;
     draw();
   };
 
@@ -223,26 +223,33 @@ function deepDive(r, startCorner) {
     $('dd-tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === s.name));
     const map = cornerLineMap($('dd-map'), r, s, [A, B]);
     const [w0, w1] = s.window;
-    const target = smoothThrottle(s.phases[B], w1 - w0 + 1, w0, r.N[B].thr);
-    cornerTraces($('dd-traces'), r, s, [A, B], target, (i) => map.cursor(i));
-    const KIND = { loss: '', gain: '', even: '', brake: 'Braking', throttle: 'Throttle', speed: 'Speed', line: 'Line' };
-    $('dd-insights').innerHTML = cornerInsights(s, A, B, `Lap ${A}`, `Lap ${B}`)
-      .map((x) => `<li class="${x.kind}">${KIND[x.kind] ? `<span class="k">${KIND[x.kind]}</span>` : ''}${esc(x.text)}</li>`)
+    const D = (n) => (n === 'ideal' ? s.ideal.d : r.N[n]);
+    const target = smoothThrottle(s.phases[B], w1 - w0 + 1, w0, D(B).thr);
+    cornerTraces($('dd-traces'), r, s, [A, B], target, (i) => map.cursor(i), (n) => (n === 'ideal' ? 'Ideal' : `Lap ${n}`));
+    const KIND = { ideal: 'Ideal', loss: '', gain: '', even: '', brake: 'Braking', throttle: 'Throttle', speed: 'Speed', line: 'Line' };
+    $('dd-insights').innerHTML = [
+      ...(B === 'ideal' ? [{ kind: 'ideal', text: `Ideal = entry from lap ${s.ideal.entryLap} (brakes to slowest point) + exit from lap ${s.ideal.exitLap} (slowest point onwards): ${f2(s.ideal.time)} s, against your best single pass of ${f2(s.bestTime)} s. It is built from your own best sections, not a theoretical optimum, and because a good exit depends on the speed you arrive with, treat it as a target rather than a guarantee.` }] : []),
+      ...cornerInsights(s, A, B, nm(A), nm(B)),
+    ]
+      .map((x) => `<li class="${x.kind}">${KIND[x.kind] ? `<span class="k">${KIND[x.kind]}</span>` : ''}${esc(x.text.replace(/(^|\. )the ideal/g, '$1The ideal'))}</li>`)
       .join('');
     $('dd-table-title').textContent = `Every lap through ${s.name} (${s.turn}-hander, ${s.a}–${s.b} m)`;
-    const best = (k, fn = Math.min) => fn(...r.valid.map((n) => s.phases[n][k]).filter((v) => v != null));
-    const bt = best('time');
+    const bt = Math.min(...r.valid.map((n) => s.phases[n].time));
     $('dd-table').innerHTML =
       `<tr><th>Lap</th><th>Corner time</th><th>Brakes on at</th><th>Before slowest point</th><th>Brakes held</th><th>Peak decel</th><th>Min speed</th><th>Coasting</th><th>Accelerating from</th><th>To full power</th><th>Exit speed</th><th>Line at apex*</th></tr>` +
-      r.valid
+      ['ideal', ...r.valid]
         .map((n) => {
           const p = s.phases[n];
-          const cls = n === A ? 'sel-a' : n === B ? 'sel-b' : '';
-          return `<tr class="${cls}" data-n="${n}"><td>Lap ${n}${n === r.best.lap ? ' (best)' : ''}</td><td>${p.time === bt ? '<b>' + f2(p.time) + '</b>' : f2(p.time)}</td><td>${p.brakeStart != null ? p.brakeStart + ' m' : 'lift only'}</td><td>${p.brakeBeforeApex != null ? p.brakeBeforeApex + ' m' : '–'}</td><td>${p.brakeStart != null ? `${f2(p.brakeTime)} s / ${p.brakeDist} m` : '–'}</td><td>${p.brakeStart != null ? f2(p.peakDecel) + ' g' : '–'}</td><td>${f1(p.minSpeed)}</td><td>${p.coastTime != null ? f2(p.coastTime) + ' s' : '–'}</td><td>${p.accStart != null ? p.accStart + ' m' : '–'}</td><td>${p.toFullTime != null ? f2(p.toFullTime) + ' s' : '–'}</td><td>${f1(p.exitSpeed)}</td><td>${n === r.best.lap ? 'ref' : (p.offApex >= 0 ? '+' : '') + f1(p.offApex) + ' m'}</td></tr>`;
+          const cls = (n === A ? 'sel-a' : n === B ? 'sel-b' : '') + (n === 'ideal' ? ' ideal-row' : '');
+          return `<tr class="${cls}" data-n="${n}"><td>${n === 'ideal' ? `Ideal (L${s.ideal.entryLap} in, L${s.ideal.exitLap} out)` : `Lap ${n}${n === r.best.lap ? ' (best)' : ''}`}</td><td>${p.time === bt ? '<b>' + f2(p.time) + '</b>' : f2(p.time)}</td><td>${p.brakeStart != null ? p.brakeStart + ' m' : 'lift only'}</td><td>${p.brakeBeforeApex != null ? p.brakeBeforeApex + ' m' : '–'}</td><td>${p.brakeStart != null ? `${f2(p.brakeTime)} s / ${p.brakeDist} m` : '–'}</td><td>${p.brakeStart != null ? f2(p.peakDecel) + ' g' : '–'}</td><td>${f1(p.minSpeed)}</td><td>${p.coastTime != null ? f2(p.coastTime) + ' s' : '–'}</td><td>${p.accStart != null ? p.accStart + ' m' : '–'}</td><td>${p.toFullTime != null ? f2(p.toFullTime) + ' s' : '–'}</td><td>${f1(p.exitSpeed)}</td><td>${n === r.best.lap ? 'ref' : (p.offApex >= 0 ? '+' : '') + f1(p.offApex) + ' m'}</td></tr>`;
         })
         .join('');
     $('dd-table').querySelectorAll('tr[data-n]').forEach((tr) =>
       tr.addEventListener('click', () => {
+        if (tr.dataset.n === 'ideal') {
+          B = 'ideal';
+          return draw();
+        }
         const n = +tr.dataset.n;
         if (n === B) B = A;
         A = n;

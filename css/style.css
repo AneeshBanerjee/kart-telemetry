@@ -201,3 +201,5 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 30px
 #dd-table tr.sel-a td:first-child { box-shadow: inset 3px 0 var(--s1); }
 #dd-table tr.sel-b td:first-child { box-shadow: inset 3px 0 var(--s2); }
 #dd-table tr:hover td { background: var(--bg); }
+#dd-table tr.ideal-row td { font-style: italic; background: color-mix(in srgb, var(--s2) 6%, transparent); }
+.insights li.ideal { border-color: var(--s2); color: var(--text-2); }

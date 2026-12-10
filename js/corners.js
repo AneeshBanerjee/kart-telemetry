@@ -108,7 +108,41 @@ export function addCornerDetail(r) {
       p.offEntry = lineOffset(ref, r.N[n], p.brakeStart ?? Math.max(s.a, s.apex - 30), s.turn);
       p.offExit = lineOffset(ref, r.N[n], Math.min(L, p.apexAt + 30), s.turn);
     }
+    buildIdeal(r, s, laps, ref);
   }
+}
+
+// "Ideal" pass of a corner, stitched from the driver's own laps: the quickest
+// entry (braking zone start to the slowest point) joined to the quickest exit
+// (slowest point to the next braking zone). Not a physics optimum: it is the
+// best the driver has already done in each half of the corner.
+const CH = ['spd', 'rpm', 'gx', 'gy', 'x', 'y', 'acc', 'brk', 'thr'];
+function buildIdeal(r, s, laps, ref) {
+  const L = r.L;
+  const j = s.apex;
+  const tSeg = (n, a, b) => r.N[n].t[b] - r.N[n].t[a];
+  const pick = (a, b) => laps.reduce((x, y) => (tSeg(y, a, b) < tSeg(x, a, b) ? y : x));
+  const entryLap = pick(s.a, j);
+  const exitLap = pick(j, s.b);
+  const E = r.N[entryLap];
+  const X = r.N[exitLap];
+  const d = { t: new Array(L + 1) };
+  for (const c of CH) d[c] = new Array(L + 1);
+  const blend = 6; // metres either side of the join
+  for (let i = 0; i <= L; i++) {
+    const w = clamp((i - (j - blend)) / (2 * blend), 0, 1); // 0 = entry lap, 1 = exit lap
+    for (const c of CH) d[c][i] = E[c][i] * (1 - w) + X[c][i] * w;
+  }
+  // time: entry lap up to the apex, then the exit lap's time offset to continue from there
+  const off = E.t[j] - X.t[j];
+  for (let i = 0; i <= L; i++) d.t[i] = i <= j ? E.t[i] : X.t[i] + off;
+  const p = phases(d, s, L);
+  p.time = tSeg(entryLap, s.a, j) + tSeg(exitLap, j, s.b);
+  p.offApex = lineOffset(ref, d, p.apexAt, s.turn);
+  p.offEntry = lineOffset(ref, d, p.brakeStart ?? Math.max(s.a, s.apex - 30), s.turn);
+  p.offExit = lineOffset(ref, d, Math.min(L, p.apexAt + 30), s.turn);
+  s.phases.ideal = p;
+  s.ideal = { d, entryLap, exitLap, time: p.time };
 }
 
 function phases(d, s, L) {
