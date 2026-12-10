@@ -1,3 +1,5 @@
+import { addCornerDetail } from './corners.js';
+
 // Session analysis: lap times, corners found from the speed trace,
 // best-of-corners theoretical lap, per-corner comparisons, consistency
 // and plain-language recommendations.
@@ -335,6 +337,7 @@ export function analyseSession(raw, opts = {}) {
     consistency,
     rpm: { max: rpmMax, maxLap: rpmMaxLap, maxAt: rpmMaxAt, minCorner: rpmMinCorner },
   };
+  addCornerDetail(result);
   result.recommendations = recommend(result, opts);
   return result;
 }

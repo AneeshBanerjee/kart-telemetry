@@ -78,6 +78,28 @@
         <p class="hint">Braking point = where speed peaks before the corner. Exit speed is 40 m after the slowest point. Distances are metres from the timing line.</p>
       </section>
 
+      <section class="card" id="deep-dive">
+        <h2>Corner deep-dive</h2>
+        <p class="sub">Pick a corner to see your line, where you braked, how long you held the brakes and how you got back on the power, against your fastest pass through that corner. Click a row in the table to compare a different lap.</p>
+        <div class="corner-tabs no-print" id="dd-tabs"></div>
+        <div class="dd-controls no-print">
+          <label><span class="sw s1" style="width:14px;height:3px;display:inline-block"></span>Your lap <select id="dd-a"></select></label>
+          <label><span class="sw s2" style="width:14px;height:3px;display:inline-block"></span>Compare with <select id="dd-b"></select></label>
+        </div>
+        <div class="legend mk-legend"><span><span class="shape brake"></span>Braking starts</span><span><span class="shape apex"></span>Slowest point</span><span><span class="shape power"></span>Accelerating again</span><span><span class="sw s-muted"></span>Smooth throttle target (dashed)</span></div>
+        <div class="dd-grid">
+          <div>
+            <div id="dd-map"></div>
+            <ul class="insights" id="dd-insights"></ul>
+          </div>
+          <div id="dd-traces"></div>
+        </div>
+        <h3 style="margin-top:18px" id="dd-table-title">Every lap through this corner</h3>
+        <div class="table-wrap"><table id="dd-table"></table></div>
+        <p class="hint">*Line at apex: metres inside (+) or outside (−) your best lap's line at the same point.</p>
+        <p class="hint">The Alfano logger has no brake or throttle sensor, so both are <b>inferred</b>. Braking is any stretch where the kart slows at more than 0.3 g (from the accelerometer and the change in GPS speed); the brake % scales that deceleration against the hardest stop of the session. Throttle % is how hard the kart is accelerating compared with the hardest acceleration you managed at that speed anywhere in the session. Cornering load and scrub also slow a kart, so a mid-corner "brake" can be tyre scrub. The line comes from 10 Hz GPS, accurate to roughly a metre. The grey band shows everywhere you drove across all laps, not the track edges.</p>
+      </section>
+
       <section class="card" id="method">
         <h2>How this is worked out</h2>
         <p class="sub" style="margin:0">Each lap's GPS trace is resampled onto a common 1 m distance grid. Corners are found automatically as the slowest points on your best lap; each corner runs from the speed peak before it (where braking starts) to the speed peak after it. Your fastest time through every corner, from any lap, is added up to give the best-of-each-corner lap. Laps more than 7% slower than your best (in/out laps, spins) and incomplete laps are left out. <span id="files-used"></span></p>

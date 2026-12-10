@@ -1,6 +1,7 @@
 import { parseSession, readZip } from './parse.js';
 import { analyseSession } from './analysis.js';
-import { lapTimesChart, trackMap, speedTrace, minSpeedChart } from './charts.js';
+import { lapTimesChart, trackMap, speedTrace, minSpeedChart, cornerLineMap, cornerTraces } from './charts.js';
+import { smoothThrottle, cornerInsights } from './corners.js';
 import { loadRace, saveRace, addHistory, esc } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -177,6 +178,78 @@ function render(r) {
       })
       .join('');
 
+  deepDive(r, topLoss);
+
   $('files-used').textContent = `Files read: ${r.fileNames.length}${r.software ? ` (exported with ${r.software})` : ''}.`;
   window.scrollTo(0, 0);
+}
+
+function deepDive(r, startCorner) {
+  const corners = r.segs.filter((s) => s.isCorner);
+  let cur = startCorner || corners[0];
+  const selA = $('dd-a');
+  const selB = $('dd-b');
+  const lapLabel = (n) => `Lap ${n} (${f2(r.lapTimes.find((l) => l.lap === n).time)} s)${n === r.best.lap ? ' best' : ''}`;
+  selA.innerHTML = r.valid.map((n) => `<option value="${n}">${lapLabel(n)}</option>`).join('');
+  selB.innerHTML = selA.innerHTML;
+  const defaultB = (s, a) => (s.bestLap !== a ? s.bestLap : r.valid.filter((n) => n !== a).sort((x, y) => s.times[x] - s.times[y])[0]);
+  let A = r.best.lap;
+  let B = defaultB(cur, A);
+
+  $('dd-tabs').innerHTML = corners
+    .map((s) => `<button data-c="${s.name}">${s.name}${s.loss >= 0.03 ? `<span class="l">−${f2(s.loss)}</span>` : ''}</button>`)
+    .join('');
+  $('dd-tabs').querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => {
+      cur = corners.find((s) => s.name === b.dataset.c);
+      B = defaultB(cur, A);
+      draw();
+    })
+  );
+  selA.onchange = () => {
+    A = +selA.value;
+    if (A === B) B = defaultB(cur, A);
+    draw();
+  };
+  selB.onchange = () => {
+    B = +selB.value;
+    draw();
+  };
+
+  function draw() {
+    const s = cur;
+    selA.value = A;
+    selB.value = B;
+    $('dd-tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === s.name));
+    const map = cornerLineMap($('dd-map'), r, s, [A, B]);
+    const [w0, w1] = s.window;
+    const target = smoothThrottle(s.phases[B], w1 - w0 + 1, w0, r.N[B].thr);
+    cornerTraces($('dd-traces'), r, s, [A, B], target, (i) => map.cursor(i));
+    const KIND = { loss: '', gain: '', even: '', brake: 'Braking', throttle: 'Throttle', speed: 'Speed', line: 'Line' };
+    $('dd-insights').innerHTML = cornerInsights(s, A, B, `Lap ${A}`, `Lap ${B}`)
+      .map((x) => `<li class="${x.kind}">${KIND[x.kind] ? `<span class="k">${KIND[x.kind]}</span>` : ''}${esc(x.text)}</li>`)
+      .join('');
+    $('dd-table-title').textContent = `Every lap through ${s.name} (${s.turn}-hander, ${s.a}–${s.b} m)`;
+    const best = (k, fn = Math.min) => fn(...r.valid.map((n) => s.phases[n][k]).filter((v) => v != null));
+    const bt = best('time');
+    $('dd-table').innerHTML =
+      `<tr><th>Lap</th><th>Corner time</th><th>Brakes on at</th><th>Before slowest point</th><th>Brakes held</th><th>Peak decel</th><th>Min speed</th><th>Coasting</th><th>Accelerating from</th><th>To full power</th><th>Exit speed</th><th>Line at apex*</th></tr>` +
+      r.valid
+        .map((n) => {
+          const p = s.phases[n];
+          const cls = n === A ? 'sel-a' : n === B ? 'sel-b' : '';
+          return `<tr class="${cls}" data-n="${n}"><td>Lap ${n}${n === r.best.lap ? ' (best)' : ''}</td><td>${p.time === bt ? '<b>' + f2(p.time) + '</b>' : f2(p.time)}</td><td>${p.brakeStart != null ? p.brakeStart + ' m' : 'lift only'}</td><td>${p.brakeBeforeApex != null ? p.brakeBeforeApex + ' m' : '–'}</td><td>${p.brakeStart != null ? `${f2(p.brakeTime)} s / ${p.brakeDist} m` : '–'}</td><td>${p.brakeStart != null ? f2(p.peakDecel) + ' g' : '–'}</td><td>${f1(p.minSpeed)}</td><td>${p.coastTime != null ? f2(p.coastTime) + ' s' : '–'}</td><td>${p.accStart != null ? p.accStart + ' m' : '–'}</td><td>${p.toFullTime != null ? f2(p.toFullTime) + ' s' : '–'}</td><td>${f1(p.exitSpeed)}</td><td>${n === r.best.lap ? 'ref' : (p.offApex >= 0 ? '+' : '') + f1(p.offApex) + ' m'}</td></tr>`;
+        })
+        .join('');
+    $('dd-table').querySelectorAll('tr[data-n]').forEach((tr) =>
+      tr.addEventListener('click', () => {
+        const n = +tr.dataset.n;
+        if (n === B) B = A;
+        A = n;
+        if (A === B) B = defaultB(cur, A);
+        draw();
+      })
+    );
+  }
+  draw();
 }

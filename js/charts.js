@@ -287,3 +287,156 @@ export function minSpeedChart(container, r) {
   });
   svg.setAttribute('aria-label', 'Minimum speed in each corner for every lap');
 }
+
+// ---------- Corner deep-dive ----------
+
+function marker(parent, shape, cx, cy, cls) {
+  if (shape === 'brake') return el('circle', { cx, cy, r: 5.5, class: `mk ${cls}` }, parent);
+  if (shape === 'apex') return el('rect', { x: cx - 4.5, y: cy - 4.5, width: 9, height: 9, transform: `rotate(45 ${cx} ${cy})`, class: `mk ${cls}` }, parent);
+  return el('path', { d: `M${cx},${cy - 6.5}L${cx + 6},${cy + 4.5}L${cx - 6},${cy + 4.5}Z`, class: `mk ${cls}` }, parent);
+}
+
+// Zoomed GPS line of one corner: every lap faint, two laps highlighted, with phase markers.
+export function cornerLineMap(container, r, s, laps) {
+  const [w0, w1] = s.window;
+  const idx = [];
+  for (let i = w0; i <= w1; i++) idx.push(i);
+  const all = r.valid.flatMap((n) => idx.map((i) => [r.N[n].x[i], r.N[n].y[i]]));
+  const minX = Math.min(...all.map((p) => p[0]));
+  const maxX = Math.max(...all.map((p) => p[0]));
+  const minY = Math.min(...all.map((p) => p[1]));
+  const maxY = Math.max(...all.map((p) => p[1]));
+  const W = 520;
+  const H = 440;
+  const pad = 34;
+  const sc = Math.min((W - 2 * pad) / (maxX - minX || 1), (H - 2 * pad) / (maxY - minY || 1));
+  const ox = (W - (maxX - minX) * sc) / 2;
+  const oy = (H - (maxY - minY) * sc) / 2;
+  const px = (v) => ox + (v - minX) * sc;
+  const py = (v) => H - oy - (v - minY) * sc;
+  container.innerHTML = '';
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart cmap', role: 'img', 'aria-label': `GPS line through ${s.name}` }, container);
+  // driven band: all laps, faint and wide
+  for (const n of r.valid) el('path', { d: pathD(idx.map((i) => px(r.N[n].x[i])), idx.map((i) => py(r.N[n].y[i]))), class: 'band' }, svg);
+  for (const n of r.valid) el('path', { d: pathD(idx.map((i) => px(r.N[n].x[i])), idx.map((i) => py(r.N[n].y[i]))), class: 'faint' }, svg);
+  const lineCls = ['s1', 's2'];
+  laps.forEach((n, k) => {
+    el('path', { d: pathD(idx.map((i) => px(r.N[n].x[i])), idx.map((i) => py(r.N[n].y[i]))), class: `line ${lineCls[k]}` }, svg);
+  });
+  laps.forEach((n, k) => {
+    const p = s.phases[n];
+    const d = r.N[n];
+    for (const [shape, i] of [['brake', p.brakeStart], ['apex', p.apexAt], ['power', p.accStart]]) {
+      if (i == null) continue;
+      marker(svg, shape, px(d.x[i]), py(d.y[i]), lineCls[k]);
+    }
+  });
+  // direction arrow at the window start
+  const d0 = r.N[r.best.lap];
+  el('text', { x: px(d0.x[w0]), y: py(d0.y[w0]) - 10, 'text-anchor': 'middle', class: 'label muted' }, svg).textContent = 'in';
+  el('text', { x: px(d0.x[w1]), y: py(d0.y[w1]) - 10, 'text-anchor': 'middle', class: 'label muted' }, svg).textContent = 'out';
+  // scale bar: 10 m
+  const sb = 10 * sc;
+  el('line', { x1: W - pad - sb, x2: W - pad, y1: H - 14, y2: H - 14, class: 'scalebar' }, svg);
+  el('text', { x: W - pad - sb / 2, y: H - 20, 'text-anchor': 'middle', class: 'label muted' }, svg).textContent = '10 m';
+  const cursors = laps.map((_, k) => el('circle', { r: 5, class: `dot ${lineCls[k]}`, visibility: 'hidden' }, svg));
+  return {
+    cursor(i) {
+      laps.forEach((n, k) => {
+        if (i == null || i < w0 || i > w1) return cursors[k].setAttribute('visibility', 'hidden');
+        cursors[k].setAttribute('cx', px(r.N[n].x[i]));
+        cursors[k].setAttribute('cy', py(r.N[n].y[i]));
+        cursors[k].setAttribute('visibility', 'visible');
+      });
+    },
+  };
+}
+
+// Stacked speed / braking / throttle traces across one corner, shared crosshair.
+export function cornerTraces(container, r, s, laps, target, onHover) {
+  const [w0, w1] = s.window;
+  const grid = [];
+  for (let i = w0; i <= w1; i++) grid.push(i);
+  const m = { l: 56, r: 16, t: 14, b: 22 };
+  const W = 640;
+  const panels = [
+    { key: 'spd', label: 'Speed (km/h)', h: 150 },
+    { key: 'brk', label: 'Braking (inferred %)', h: 100 },
+    { key: 'thr', label: 'Throttle (inferred %)', h: 100 },
+  ];
+  const gap = 30;
+  const H = m.t + m.b + panels.reduce((a, p) => a + p.h, 0) + gap * (panels.length - 1) + 16;
+  container.innerHTML = '';
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `Speed, braking and throttle through ${s.name}` }, container);
+  const g = el('g', { transform: `translate(${m.l},${m.t})` }, svg);
+  const iw = W - m.l - m.r;
+  const x = scale(w0, w1, 0, iw);
+  const lineCls = ['s1', 's2'];
+  const ys = [];
+  let top = 0;
+  panels.forEach((p, pi) => {
+    const pg = el('g', { transform: `translate(0,${top})` }, g);
+    let lo = 0;
+    let hi = 100;
+    if (p.key === 'spd') {
+      const v = laps.flatMap((n) => grid.map((i) => r.N[n].spd[i]));
+      lo = Math.floor(Math.min(...v) / 5) * 5 - 3;
+      hi = Math.ceil(Math.max(...v) / 5) * 5 + 3;
+    }
+    const y = scale(lo, hi, p.h, 0);
+    ys.push({ y, top });
+    const last = pi === panels.length - 1;
+    axes(pg, x, y, iw, p.h, {
+      xTicks: niceTicks(w0, w1, 7),
+      yTicks: p.key === 'spd' ? niceTicks(lo, hi, 4) : [0, 50, 100],
+      xFmt: last ? (v) => v + ' m' : () => '',
+      yFmt: (v) => (p.key === 'spd' ? v : v + '%'),
+    });
+    el('text', { x: 0, y: -4, class: 'label muted' }, pg).textContent = p.label;
+    // phase shading for the selected lap: braking zone
+    const pA = s.phases[laps[0]];
+    if (p.key === 'brk' && pA.brakeStart != null) el('rect', { x: x(pA.brakeStart), y: 0, width: Math.max(1, x(pA.brakeEnd) - x(pA.brakeStart)), height: p.h, class: 'phase-brake' }, pg);
+    if (p.key === 'thr' && target) {
+      const pts = grid.map((i, k) => [x(i), target[k]]).filter((q) => q[1] != null);
+      if (pts.length) el('path', { d: pathD(pts.map((q) => q[0]), pts.map((q) => y(q[1]))), class: 'line s-muted dashed' }, pg);
+    }
+    laps
+      .slice()
+      .reverse()
+      .forEach((n) => {
+        const k = laps.indexOf(n);
+        el('path', { d: pathD(grid.map(x), grid.map((i) => y(r.N[n][p.key][i]))), class: `line ${lineCls[k]}` }, pg);
+      });
+    // markers
+    laps.forEach((n, k) => {
+      const ph = s.phases[n];
+      const at = p.key === 'spd' ? [['brake', ph.brakeStart], ['apex', ph.apexAt], ['power', ph.accStart]] : p.key === 'brk' ? [['brake', ph.brakeStart]] : [['power', ph.accStart]];
+      for (const [shape, i] of at) if (i != null && i >= w0 && i <= w1) marker(pg, shape, x(i), y(r.N[n][p.key][i]), lineCls[k]);
+    });
+    top += p.h + gap;
+  });
+  const totalH = top - gap;
+  const cross = el('line', { y1: 0, y2: totalH, class: 'crosshair', visibility: 'hidden' }, g);
+  const overlay = el('rect', { x: 0, y: 0, width: iw, height: totalH, class: 'hit' }, g);
+  overlay.addEventListener('mousemove', (e) => {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const loc = pt.matrixTransform(g.getScreenCTM().inverse());
+    const i = Math.round(w0 + (loc.x / iw) * (w1 - w0));
+    if (i < w0 || i > w1) return;
+    cross.setAttribute('x1', x(i));
+    cross.setAttribute('x2', x(i));
+    cross.setAttribute('visibility', 'visible');
+    onHover && onHover(i);
+    const rows = laps
+      .map((n, k) => `<span class="sw ${lineCls[k]}"></span>Lap ${n}: ${r.N[n].spd[i].toFixed(1)} km/h · brake ${Math.round(r.N[n].brk[i])}% · throttle ${Math.round(r.N[n].thr[i])}% · ${(r.N[n].acc[i] >= 0 ? '+' : '') + r.N[n].acc[i].toFixed(2)} g`)
+      .join('<br>');
+    showTip(`<b>${i} m</b><br>${rows}`, e);
+  });
+  overlay.addEventListener('mouseleave', () => {
+    cross.setAttribute('visibility', 'hidden');
+    onHover && onHover(null);
+    hideTip();
+  });
+}
