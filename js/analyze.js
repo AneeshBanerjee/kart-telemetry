@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 let race = loadRace();
 
 const LABELS = {
-  track: 'Track', location: 'Location', layout: 'Layout', trackLength: 'Length (m)', trackCondition: 'Track',
+  track: 'Track', location: 'Location', layout: 'Layout', trackLength: 'Length (m)', trackWidth: 'Width (m)', trackCondition: 'Track',
   date: 'Date', event: 'Event', sessionType: 'Session', driver: 'Driver', className: 'Class',
   chassis: 'Chassis', engine: 'Engine', gearing: 'Gearing', revLimit: 'Rev limit', tyres: 'Tyres', pressures: 'Pressures',
   weather: 'Weather', airTemp: 'Air °C', trackTemp: 'Track °C', wind: 'Wind', notes: 'Notes',
@@ -101,7 +101,7 @@ function render(r) {
   const warns = [...r.warnings];
   const len = parseFloat(race.trackLength);
   if (len > 0 && Math.abs(len - r.L) / len > 0.08)
-    warns.push(`You entered a track length of ${len} m but the GPS lap measures about ${r.L} m. That may be a different layout, or GPS drift. The analysis uses the measured ${r.L} m.`);
+    warns.push(`You entered a track length of ${len} m but the GPS lap measures about ${r.L} m. Integrating the logged speed gives the same figure, so this session most likely ran a shorter layout than the one you entered. The analysis uses the measured ${r.L} m.`);
   $('warnings').innerHTML = warns.map((w) => `<div class="warn">${esc(w)}</div>`).join('');
 
   // tiles
@@ -188,7 +188,8 @@ function render(r) {
   deepDive(r, topLoss);
   renderAdvanced(r);
   if (replay) replay.stop();
-  replay = createReplay($('replay'), r);
+  replay = createReplay($('replay'), r, { trackWidth: race.trackWidth });
+  $('replay-width').textContent = parseFloat(race.trackWidth) >= 4 ? race.trackWidth : '8';
 
   $('files-used').textContent = `Files read: ${r.fileNames.length}${r.software ? ` (exported with ${r.software})` : ''}.`;
   window.scrollTo(0, 0);

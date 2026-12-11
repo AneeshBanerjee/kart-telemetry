@@ -6,7 +6,7 @@
 // each detected corner and the braking boards mark where the reference lap
 // started braking. The camera rides along the selected lap's own GPS line.
 
-const TRACK_W = 8; // metres, approximate
+const DEFAULT_W = 8; // metres, approximate: Bayford Meadows does not publish its width
 const EYE = 0.85; // metres above the track
 const VIEW = 160; // metres drawn ahead
 
@@ -25,7 +25,8 @@ function smooth(a, w) {
   });
 }
 
-export function createReplay(root, r) {
+export function createReplay(root, r, opts = {}) {
+  const TRACK_W = parseFloat(opts.trackWidth) >= 4 ? parseFloat(opts.trackWidth) : DEFAULT_W;
   const L = r.L;
   const laps = r.valid;
   // centre line: mean of every representative lap, smoothed
