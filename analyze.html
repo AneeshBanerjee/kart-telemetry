@@ -10,7 +10,7 @@
 <body>
   <header class="top">
     <a class="brand" href="index.html">Kart Telemetry</a>
-    <nav><a href="index.html">1. Race details</a><a href="analyze.html" class="active">2. Upload &amp; analyse</a></nav>
+    <nav><a href="index.html">1. Race details</a><a href="analyze.html" class="active">2. Upload &amp; analyse</a><a href="compare.html">3. Compare sessions</a></nav>
   </header>
   <main>
     <h1 id="title">Upload a session</h1>
@@ -100,6 +100,64 @@
         <p class="hint">The Alfano logger has no brake or throttle sensor, so both are <b>inferred</b>. Braking is any stretch where the kart slows at more than 0.3 g (from the accelerometer and the change in GPS speed); the brake % scales that deceleration against the hardest stop of the session. Throttle % is how hard the kart is accelerating compared with the hardest acceleration you managed at that speed anywhere in the session. Cornering load and scrub also slow a kart, so a mid-corner "brake" can be tyre scrub. The line comes from 10 Hz GPS, accurate to roughly a metre. The grey band shows everywhere you drove across all laps, not the track edges.</p>
       </section>
 
+      <section class="card" id="consistency">
+        <div class="chart-head"><h2>Lap-to-lap consistency</h2>
+          <div class="seg-ctl no-print" id="cons-ctl"><button data-m="brake" class="on">Braking point</button><button data-m="minSpeed">Minimum speed</button><button data-m="line">Line at apex</button><button data-m="time">Corner time</button></div>
+        </div>
+        <p class="sub" id="cons-sub"></p>
+        <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span></div>
+        <div id="chart-cons"></div>
+        <ul class="notes" id="cons-notes"></ul>
+      </section>
+
+      <section class="card" id="friction">
+        <h2>Grip used: friction circle</h2>
+        <p class="sub">Every 2 m of every lap plotted by lateral and longitudinal g. The further out the points, the more grip you are using. The orange outline is the most grip you reached in each direction this session.</p>
+        <div class="two-col">
+          <div>
+            <label class="no-print" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px">Highlight <select id="fc-lap"></select></label>
+            <div id="chart-fc"></div>
+          </div>
+          <div>
+            <div class="tiles" id="fc-tiles" style="grid-template-columns:1fr 1fr"></div>
+            <div class="table-wrap"><table id="fc-table"></table></div>
+            <ul class="notes" id="fc-notes"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="engine">
+        <h2>Engine and gearing</h2>
+        <p class="sub" id="engine-sub"></p>
+        <div class="legend"><span><span class="sw s1"></span>RPM, best lap</span><span><span class="sw s-muted"></span>Session peak</span></div>
+        <div id="chart-rpm"></div>
+        <ul class="notes" id="engine-notes"></ul>
+        <div class="two-col" style="margin-top:12px">
+          <div class="table-wrap"><h3>RPM at the slowest point of each corner</h3><table id="rpm-corner"></table></div>
+          <div class="table-wrap"><h3>Peak RPM at the end of each straight</h3><table id="rpm-straight"></table></div>
+        </div>
+      </section>
+
+      <section class="card" id="theory">
+        <h2>Theoretical best lap</h2>
+        <p class="sub">Different ways of adding up your best bits, compared with what you actually did.</p>
+        <div id="theory-bars"></div>
+        <ul class="notes" id="theory-notes"></ul>
+      </section>
+
+      <section class="card" id="trends">
+        <h2>Session trends</h2>
+        <p class="sub">How pace and grip changed over the representative laps, with the weather the Alfano app recorded.</p>
+        <div class="small-multiples" id="trend-charts"></div>
+        <ul class="notes" id="trend-notes"></ul>
+        <div class="details-strip" id="weather" style="margin-top:12px"></div>
+      </section>
+
+      <section class="card" id="temps">
+        <h2>Temperatures</h2>
+        <div id="temps-body"></div>
+      </section>
+
       <section class="card" id="method">
         <h2>How this is worked out</h2>
         <p class="sub" style="margin:0">Each lap's GPS trace is resampled onto a common 1 m distance grid. Corners are found automatically as the slowest points on your best lap; each corner runs from the speed peak before it (where braking starts) to the speed peak after it. Your fastest time through every corner, from any lap, is added up to give the best-of-each-corner lap. Laps more than 7% slower than your best (in/out laps, spins) and incomplete laps are left out. <span id="files-used"></span></p>
@@ -108,6 +166,7 @@
       <div class="actions no-print">
         <button class="btn" id="print">Print / save as PDF</button>
         <button class="btn secondary" id="again">Analyse another session</button>
+        <a class="btn secondary" href="compare.html">Compare sessions</a>
       </div>
     </div>
   </main>

@@ -319,6 +319,7 @@ export function analyseSession(raw, opts = {}) {
   const result = {
     meta: raw.summary?.meta || {},
     meteo: raw.meteo,
+    raw,
     software: raw.software,
     fileNames: raw.fileNames,
     warnings,

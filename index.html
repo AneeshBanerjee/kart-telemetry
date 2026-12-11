@@ -10,7 +10,7 @@
 <body>
   <header class="top">
     <a class="brand" href="index.html">Kart Telemetry</a>
-    <nav><a href="index.html" class="active">1. Race details</a><a href="analyze.html">2. Upload &amp; analyse</a></nav>
+    <nav><a href="index.html" class="active">1. Race details</a><a href="analyze.html">2. Upload &amp; analyse</a><a href="compare.html">3. Compare sessions</a></nav>
   </header>
   <main>
     <h1>Race and track details</h1>
@@ -44,6 +44,7 @@
           <label>Engine<input name="engine" placeholder="e.g. IAME X30 Junior"></label>
           <label>Gearing (front / rear)<input name="gearing" placeholder="e.g. 19 / 81"></label>
           <label>Engine rev limit (rpm, optional)<input name="revLimit" type="number" min="1000" step="100" placeholder="for gearing advice"></label>
+          <label>Power band starts at (rpm, optional)<input name="powerBand" type="number" min="1000" step="100" placeholder="for gearing advice"></label>
           <label>Tyres<input name="tyres" placeholder="e.g. Komet K2H, 3rd session"></label>
           <label>Tyre pressures (bar, cold)<input name="pressures" placeholder="e.g. 0.70 front / 0.72 rear"></label>
         </div>
@@ -70,7 +71,7 @@
     </form>
 
     <section class="card" id="history-card">
-      <h2>Previous analyses on this device</h2>
+      <div class="chart-head"><h2>Previous analyses on this device</h2><a href="compare.html">Compare sessions</a></div>
       <ul class="history" id="history"></ul>
       <p class="hint" id="history-empty">None yet. Your sessions appear here after you run an analysis.</p>
     </section>

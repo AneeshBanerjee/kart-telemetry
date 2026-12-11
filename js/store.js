@@ -24,7 +24,7 @@ export function loadHistory() {
 export function addHistory(entry) {
   const h = loadHistory().filter((e) => e.key !== entry.key);
   h.unshift(entry);
-  localStorage.setItem(HIST, JSON.stringify(h.slice(0, 30)));
+  localStorage.setItem(HIST, JSON.stringify(h.slice(0, 200)));
 }
 export function removeHistory(key) {
   localStorage.setItem(HIST, JSON.stringify(loadHistory().filter((e) => e.key !== key)));

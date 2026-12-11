@@ -34,10 +34,12 @@ export function parseLapCsv(text) {
     hdg: idx('Orientation'),
     lat: idx('Lat.'),
     lon: idx('Lon.'),
+    t1: idx('T1'),
+    t2: idx('T2'),
   };
   if (col.speed < 0 || col.lat < 0 || col.lon < 0) return null;
   const headerLapMs = num(header[0]); // lap_theorique.csv carries its lap time here
-  const s = { sector: [], rpm: [], spd: [], gx: [], gy: [], hdg: [], lat: [], lon: [] };
+  const s = { sector: [], rpm: [], spd: [], gx: [], gy: [], hdg: [], lat: [], lon: [], t1: [], t2: [] };
   for (let i = 1; i < lines.length; i++) {
     const f = splitCsvLine(lines[i]);
     const lat = coord(f[col.lat]);
@@ -48,6 +50,8 @@ export function parseLapCsv(text) {
     s.gx.push(col.gx >= 0 ? (num(f[col.gx]) - 1000) / 100 : NaN); // lateral g
     s.gy.push(col.gy >= 0 ? (num(f[col.gy]) - 1000) / 100 : NaN); // longitudinal g, + = braking
     s.hdg.push(col.hdg >= 0 ? num(f[col.hdg]) / 100 : NaN);
+    s.t1.push(col.t1 >= 0 ? num(f[col.t1]) : NaN);
+    s.t2.push(col.t2 >= 0 ? num(f[col.t2]) : NaN);
     s.lat.push(lat > 1 || lat < -1 ? lat : NaN);
     s.lon.push(Number.isFinite(lon) && lon !== 0 ? lon : NaN);
   }
@@ -81,8 +85,8 @@ export function parseSummary(text) {
     meta.time = m[1];
     meta.logger = m[11];
     meta.driver = [m[5], m[4]].filter(Boolean).map(cap).join(' ');
-    meta.className = m[18];
-    meta.sessionType = m[19];
+    meta.className = m[19];
+    meta.sessionType = m[20];
   }
   const header = lines[hi].split(',').map((s) => s.trim().toLowerCase());
   const h = (name) => header.indexOf(name);
@@ -104,6 +108,9 @@ export function parseSummary(text) {
       maxRpm: num(f[h('max rpm')]),
       minSpeed: num(f[h('min speed gps')]) / 10,
       maxSpeed: num(f[h('max speed gps')]) / 10,
+      maxT1: num(f[h('max t1')]),
+      maxT2: num(f[h('max t2')]),
+      maxEgt: num(f[h('max egt')]),
     });
   }
   return { meta, laps };
@@ -136,7 +143,7 @@ export function parseProjection(text) {
 
 // files: array of { name, text }. Returns the raw session.
 export function parseSession(files) {
-  const session = { laps: {}, theoretical: null, summary: null, meteo: null, ref: null, software: null, fileNames: [] };
+  const session = { laps: {}, theoretical: null, summary: null, meteo: null, ref: null, software: null, engineCounters: null, fileNames: [] };
   for (const { name, text } of files) {
     const b = base(name);
     if (!b || b.startsWith('._') || name.includes('__MACOSX')) continue;
@@ -152,6 +159,12 @@ export function parseSession(files) {
       session.meteo = parseMeteo(text);
     } else if (lower.startsWith('projection_orthogonale')) {
       session.ref = parseProjection(text);
+    } else if (lower.startsWith('temps_moteur')) {
+      session.engineCounters = text
+        .split(/\r?\n/)
+        .map((l) => l.split(','))
+        .filter((f) => /^moteur/i.test(f[0] || '') && num(f[2]) > 0)
+        .map((f) => ({ name: f[0].trim().replace(/^Moteur/i, 'Engine'), value: num(f[2]) }));
     } else if (lower.startsWith('info software')) {
       session.software = text.trim().replace(/\s+/g, ' ');
     } else if (lower.endsWith('.csv') && /^lap\s*,\s*time lap/im.test(text)) {

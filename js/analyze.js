@@ -1,6 +1,7 @@
 import { parseSession, readZip } from './parse.js';
 import { analyseSession } from './analysis.js';
-import { lapTimesChart, trackMap, speedTrace, minSpeedChart, cornerLineMap, cornerTraces } from './charts.js';
+import { lapTimesChart, trackMap, speedTrace, minSpeedChart, cornerLineMap, cornerTraces, lineChart, spreadChart, frictionCircle } from './charts.js';
+import { engineAnalysis, temperatureAnalysis, consistencyAnalysis, frictionAnalysis, theoreticalAnalysis, trendAnalysis, sessionSummary } from './advanced.js';
 import { smoothThrottle, cornerInsights } from './corners.js';
 import { loadRace, saveRace, addHistory, esc } from './store.js';
 
@@ -68,16 +69,7 @@ async function run(file) {
     renderDetails();
     const r = analyseSession(raw, { revLimit: race.revLimit });
     render(r);
-    addHistory({
-      key: `${race.date || r.meta.date}-${r.meta.time || ''}-${r.best.time}`,
-      date: race.date || r.meta.date,
-      track: race.track,
-      driver: race.driver,
-      session: race.sessionType,
-      best: r.best.time,
-      theoretical: r.theoreticalBest,
-      laps: r.valid.length,
-    });
+    addHistory(sessionSummary(r, race));
   } catch (err) {
     console.error(err);
     $('error').textContent = `Couldn't analyse that file: ${err.message}`;
@@ -179,6 +171,7 @@ function render(r) {
       .join('');
 
   deepDive(r, topLoss);
+  renderAdvanced(r);
 
   $('files-used').textContent = `Files read: ${r.fileNames.length}${r.software ? ` (exported with ${r.software})` : ''}.`;
   window.scrollTo(0, 0);
@@ -259,4 +252,143 @@ function deepDive(r, startCorner) {
     );
   }
   draw();
+}
+
+function renderAdvanced(r) {
+  const bl = r.best.lap;
+  // ---- consistency ----
+  const cons = consistencyAnalysis(r);
+  const METRICS = {
+    brake: { unit: 'm', label: 'Braking point vs. that corner\'s median (m, + = later)', sd: (c) => c.brakeSd, v: (p) => p.brake, fmt: (p) => (p.brake != null ? `brakes on at ${p.brake} m` : 'lift only'), sub: 'Where braking started on each lap, relative to the usual spot for that corner. Corners where you only lift show fewer dots.' },
+    minSpeed: { unit: 'km/h', label: 'Minimum speed vs. that corner\'s median (km/h)', sd: (c) => c.minSpeedSd, v: (p) => p.minSpeed, fmt: (p) => `${f1(p.minSpeed)} km/h minimum`, sub: 'Minimum speed on each lap relative to the usual minimum for that corner.' },
+    line: { unit: 'm', label: 'Line at the apex vs. median (m, + = further inside)', sd: (c) => c.lineSd, v: (p) => p.line, fmt: (p) => `${f1(p.line)} m from your best lap's line`, sub: 'Where the kart was across the track at the slowest point, relative to the usual line. GPS is accurate to about a metre, so spreads under 1 m are within the noise.' },
+    time: { unit: 's', label: 'Corner time vs. median (s)', sd: (c) => c.timeSd, v: (p) => p.time, fmt: (p) => `${f2(p.time)} s through the corner`, sub: 'Time through each corner relative to your usual time there.' },
+  };
+  const medianOf = (a) => {
+    const q = [...a].sort((x, y) => x - y);
+    return q.length ? (q.length % 2 ? q[(q.length - 1) / 2] : (q[q.length / 2 - 1] + q[q.length / 2]) / 2) : 0;
+  };
+  const drawCons = (key) => {
+    const M = METRICS[key];
+    $('cons-ctl').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === key));
+    $('cons-sub').textContent = M.sub;
+    const rows = cons.map((c) => {
+      const pts = c.values.filter((p) => M.v(p) != null);
+      const med = medianOf(pts.map(M.v));
+      return { name: c.name, sd: M.sd(c), points: pts.map((p) => ({ lap: p.lap, v: M.v(p) - med, label: M.fmt(p) })) };
+    });
+    spreadChart($('chart-cons'), rows, { unit: M.unit, xLabel: M.label, highlight: bl });
+  };
+  $('cons-ctl').querySelectorAll('button').forEach((b) => (b.onclick = () => drawCons(b.dataset.m)));
+  drawCons('brake');
+  const worstB = cons.filter((c) => c.brakeSd != null).sort((a, b) => b.brakeSd - a.brakeSd)[0];
+  const worstV = [...cons].sort((a, b) => b.minSpeedSd - a.minSpeedSd)[0];
+  const worstL = [...cons].sort((a, b) => b.lineSd - a.lineSd)[0];
+  const cn = [];
+  if (worstB) cn.push(`Braking point varies most in ${worstB.name}: ±${f1(worstB.brakeSd)} m, from ${worstB.brakeRange[0]} m to ${worstB.brakeRange[1]} m. Pick a fixed marker (a post, kerb end or board) and brake at it every lap.`);
+  cn.push(`Minimum speed varies most in ${worstV.name} (±${f1(worstV.minSpeedSd)} km/h). Some laps you roll much more speed through than others; the deep-dive shows which laps did it best.`);
+  cn.push(worstL.lineSd >= 1 ? `The line varies most in ${worstL.name} (±${f1(worstL.lineSd)} m at the apex). Use the same turn-in point each lap.` : `Your line is repeatable everywhere: no corner varies by more than about a metre at the apex, which is close to the GPS accuracy.`);
+  $('cons-notes').innerHTML = cn.map((t) => `<li>${esc(t)}</li>`).join('');
+
+  // ---- friction circle ----
+  const fc = frictionAnalysis(r);
+  if (!fc.available) {
+    $('friction').innerHTML = '<h2>Grip used: friction circle</h2><div class="na">This session has no accelerometer data (Gf. X / Gf. Y), so the friction circle can\'t be drawn.</div>';
+  } else {
+    const sel = $('fc-lap');
+    sel.innerHTML = r.valid.map((n) => `<option value="${n}" ${n === bl ? 'selected' : ''}>Lap ${n}${n === bl ? ' (best)' : ''}</option>`).join('');
+    const maxG = Math.ceil(Math.max(fc.maxComb, 1) * 2) / 2;
+    const drawFc = () => frictionCircle($('chart-fc'), fc, +sel.value, maxG);
+    sel.onchange = drawFc;
+    drawFc();
+    $('fc-tiles').innerHTML = [
+      { k: 'Peak braking', v: `${f2(fc.maxBrake)} g` },
+      { k: 'Peak cornering', v: `${f2(fc.maxLat)} g` },
+      { k: 'Peak acceleration', v: `${f2(-fc.maxAccel)} g` },
+      { k: 'Peak combined', v: `${f2(fc.maxComb)} g` },
+    ].map((t) => `<div class="tile"><div class="k">${t.k}</div><div class="v">${t.v}</div></div>`).join('');
+    $('fc-table').innerHTML = `<tr><th>Corner</th><th>Peak g (lap ${bl})</th><th>Session peak</th><th>Average g (lap ${bl})</th><th>Time near the limit*</th></tr>` + fc.corners.map((c) => `<tr><td>${c.name}</td><td>${f2(c.bestLapPeak)}</td><td>${f2(c.peak)}</td><td>${f2(c.bestLapAvg)}</td><td>${Math.round(c.bestLapNear * 100)}%</td></tr>`).join('');
+    const low = [...fc.corners].sort((a, b) => a.bestLapPeak / a.peak - b.bestLapPeak / b.peak)[0];
+    $('fc-notes').innerHTML = [
+      `*Near the limit = combined g within 85% of the session peak (${f2(fc.maxComb)} g).`,
+      `Braking and turning at the same time (both above 0.3 g, i.e. trail-braking) made up ${Math.round(fc.trailShare * 100)}% of the lap; accelerating while still turning made up ${Math.round(fc.powerOutShare * 100)}%. The more the points fill the diagonals of the circle, the better you are blending brakes and steering.`,
+      low.bestLapPeak < low.peak * 0.93 ? `${low.name} is where lap ${bl} left the most grip unused: ${f2(low.bestLapPeak)} g against ${f2(low.peak)} g on your best pass through it.` : `On lap ${bl} you used close to the session's peak grip in every corner.`,
+      'Lateral and longitudinal g come from the logger\'s accelerometer, so bumps and kerbs show up as spikes; the outline uses the 98th percentile to ignore them.',
+    ].map((t) => `<li>${esc(t)}</li>`).join('');
+  }
+
+  // ---- engine ----
+  const en = engineAnalysis(r, { revLimit: race.revLimit, powerBand: race.powerBand });
+  if (!en.available) {
+    $('engine').innerHTML = '<h2>Engine and gearing</h2><div class="na">No RPM channel in this session, so engine and gearing can\'t be analysed.</div>';
+  } else {
+    $('engine-sub').textContent = `${race.track ? `Gearing at ${race.track}` : 'Gearing'}${race.gearing ? ` (${race.gearing})` : ''}: about ${Math.round(en.rpmPerKmh)} rpm per km/h. With direct drive this is set by the sprockets and tyre size, so it's a handy way to check which gearing a session used.`;
+    const d = r.N[bl];
+    const corners = r.segs.filter((s) => s.isCorner);
+    lineChart($('chart-rpm'), {
+      series: [{ name: 'RPM', xs: r.grid, ys: d.rpm, cls: 's1' }],
+      xLabel: 'Distance from timing line (m)',
+      yLabel: 'RPM',
+      hLines: [{ v: en.sessionMax, label: `Session peak ${Math.round(en.sessionMax)} rpm`, cls: 'ref-muted' }].concat(en.limit ? [{ v: en.limit, label: `Rev limit ${en.limit}`, cls: 'ref-accent' }] : []).concat(en.powerBand ? [{ v: en.powerBand, label: `Power band ${en.powerBand}`, cls: 'ref-accent' }] : []),
+      vMarks: corners.map((s) => ({ x: s.phases[bl].apexAt, label: s.name })),
+      tip: (k) => `<b>${k} m</b><br>${Math.round(d.rpm[k])} rpm · ${f1(d.spd[k])} km/h`,
+    });
+    $('engine-notes').innerHTML = en.advice.map((t) => `<li>${esc(t)}</li>`).join('') + (en.hits.length ? en.hits.map((h) => `<li>Lap ${h.lap}: ${f2(h.dur)} s at the top, ${h.from}–${h.to} m.</li>`).join('') : '');
+    $('rpm-corner').innerHTML = `<tr><th>Corner</th><th>Lap ${bl}</th><th>Lowest</th><th>Highest</th></tr>` + en.cornerRpm.map((c) => `<tr><td>${c.name}</td><td>${f0(c.best)}</td><td>${f0(c.min)}</td><td>${f0(c.max)}</td></tr>`).join('');
+    $('rpm-straight').innerHTML = `<tr><th>Straight</th><th>Lap ${bl}</th><th>km/h</th><th>Session max</th></tr>` + en.straights.map((s) => `<tr><td>${s.name}</td><td>${f0(s.best.rpm)}</td><td>${f1(s.best.spd)}</td><td>${f0(s.max)}</td></tr>`).join('');
+  }
+
+  // ---- theoretical ----
+  const th = theoreticalAnalysis(r);
+  const tMin = Math.min(...th.rows.map((x) => x.time)) - 0.3;
+  const tMax = Math.max(...th.rows.map((x) => x.time));
+  $('theory-bars').innerHTML = th.rows
+    .map((x) => `<div class="bar-row ${x.key}"><div>${esc(x.label)}<span class="how">${esc(x.how)}</span></div><div class="barwrap"><div class="bar" style="width:${(((x.time - tMin) / (tMax - tMin)) * 100).toFixed(1)}%"></div></div><div class="t"><b>${f2(x.time)}</b><br><span class="hint">${x.gap ? f2(x.gap) : '–'}</span></div></div>`)
+    .join('');
+  $('theory-notes').innerHTML = th.notes.map((t) => `<li>${esc(t)}</li>`).join('') + '<li>Each step down the list is a finer split, so it finds more time, but it also gets less realistic: the ideal joins halves of corners from different laps, and the exit you managed on one lap may not be possible from the entry speed of another.</li>';
+
+  // ---- trends ----
+  const tr = trendAnalysis(r);
+  const xs = tr.per.map((p) => p.lap);
+  const box = $('trend-charts');
+  box.innerHTML = '';
+  const panels = [
+    { k: 'time', t: 'Lap time (s)', f: f2 },
+    { k: 'avgMin', t: 'Average corner minimum speed (km/h)', f: f1 },
+    { k: 'grip', t: 'Peak cornering grip (95th percentile lateral g)', f: f2 },
+    { k: 'top', t: 'Top speed (km/h)', f: f1 },
+  ];
+  for (const p of panels) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<h3>${p.t}</h3><div></div>`;
+    box.appendChild(wrap);
+    lineChart(wrap.lastElementChild, {
+      series: [{ name: p.t, xs, ys: tr.per.map((q) => q[p.k]), cls: 's1' }],
+      xLabel: 'Lap',
+      xTicks: xs,
+      height: 210,
+      width: 420,
+      dots: true,
+      yFmt: (v) => (p.k === 'grip' ? v.toFixed(2) : v.toFixed(1)),
+      tip: (k) => `<b>Lap ${xs[k]}</b><br>${p.f(tr.per[k][p.k])}`,
+    });
+  }
+  $('trend-notes').innerHTML = tr.notes.map((t) => `<li>${esc(t)}</li>`).join('');
+  $('weather').innerHTML = tr.weather.length ? tr.weather.map((w) => `<span><b>${esc(w.k)}</b>${esc(w.v)}</span>`).join('') : '<span class="hint">No meteo.txt in this session.</span>';
+
+  // ---- temperatures ----
+  const te = temperatureAnalysis(r);
+  const counters = te.engineCounters.length ? `<p class="hint" style="margin-top:10px">The zip's temps_moteur.csv holds engine run-time counters (${te.engineCounters.map((c) => `${esc(c.name)}: ${c.value.toLocaleString()}`).join(', ')}), not temperatures. The units aren't documented; if they are seconds, that is ${te.engineCounters.map((c) => `${(c.value / 3600).toFixed(1)} h`).join(' and ')}.</p>` : '';
+  if (!te.available) {
+    $('temps-body').innerHTML = `<div class="na">No temperature data was recorded in this session. The water (T1), exhaust (T2) and EGT channels in the files are all zero, which means no temperature sensors were connected to the Alfano. Fit a water-temperature sensor (and an EGT probe if your class allows it) and this section will chart temperatures over the session and check whether pace drops as they rise.</div>${counters}`;
+  } else {
+    const series = [];
+    if (te.series.t1.length) series.push({ name: 'T1 (water)', xs: te.series.t1.map((p) => p.t), ys: te.series.t1.map((p) => p.v), cls: 's1' });
+    if (te.series.t2.length) series.push({ name: 'T2 (exhaust)', xs: te.series.t2.map((p) => p.t), ys: te.series.t2.map((p) => p.v), cls: 's2' });
+    $('temps-body').innerHTML = `<p class="sub">Temperature over the whole session (elapsed time).</p><div class="legend">${series.map((q) => `<span><span class="sw ${q.cls}"></span>${q.name}</span>`).join('')}</div><div id="chart-temp"></div><ul class="notes" id="temp-notes"></ul>${counters}`;
+    lineChart($('chart-temp'), { series, xLabel: 'Session time (s)', yLabel: '°C' });
+    const tn = [];
+    for (const [k, nm] of [['t1', 'water'], ['t2', 'exhaust']]) if (te[k + 'Slope'] != null) tn.push(te[k + 'Slope'] > 0.02 ? `Lap times got slower as ${nm} temperature rose (about ${f2(te[k + 'Slope'])} s per °C).` : `No clear link between ${nm} temperature and lap time.`);
+    $('temp-notes').innerHTML = tn.map((t) => `<li>${esc(t)}</li>`).join('');
+  }
 }

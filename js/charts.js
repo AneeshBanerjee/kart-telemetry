@@ -442,3 +442,132 @@ export function cornerTraces(container, r, s, laps, target, onHover, name = (n) 
     hideTip();
   });
 }
+
+// ---------- Generic helpers for the extra analyses ----------
+
+// Line chart over a numeric x. series: [{ name, xs, ys, cls }]
+export function lineChart(container, { series, xLabel, yLabel, xFmt = (v) => v, yFmt = (v) => v, hLines = [], vMarks = [], height = 260, width = 760, tip, xTicks, dots = false }) {
+  const m = { l: 60, r: 40, t: 18, b: 44 };
+  const { svg, g, iw, ih } = frame(container, width, height, m);
+  const allX = series.flatMap((s) => s.xs);
+  const allY = series.flatMap((s) => s.ys).concat(hLines.map((h) => h.v)).filter(Number.isFinite);
+  let x0 = Math.min(...allX);
+  let x1 = Math.max(...allX);
+  if (x0 === x1) {
+    x0 -= 0.5;
+    x1 += 0.5;
+  }
+  let y0 = Math.min(...allY);
+  let y1 = Math.max(...allY);
+  const pad = (y1 - y0) * 0.08 || 1;
+  y0 -= pad;
+  y1 += pad;
+  const x = scale(x0, x1, 0, iw);
+  const y = scale(y0, y1, ih, 0);
+  axes(g, x, y, iw, ih, { xTicks: xTicks || niceTicks(x0, x1, 8), yTicks: niceTicks(y0, y1, 5), xLabel, yLabel, xFmt, yFmt });
+  const placed = [];
+  for (const h of [...hLines].sort((p, q) => q.v - p.v)) {
+    el('line', { x1: 0, x2: iw, y1: y(h.v), y2: y(h.v), class: h.cls || 'ref-muted' }, g);
+    if (!h.label) continue;
+    let ly = y(h.v) - 5;
+    if (placed.some((py) => Math.abs(py - ly) < 13)) ly = y(h.v) + 14;
+    placed.push(ly);
+    el('text', { x: iw - 4, y: ly, 'text-anchor': 'end', class: 'label muted' }, g).textContent = h.label;
+  }
+  for (const v of vMarks) el('text', { x: x(v.x), y: ih - 6, 'text-anchor': 'middle', class: 'label' }, g).textContent = v.label;
+  for (const s of series) {
+    const pts = s.xs.map((xv, i) => [xv, s.ys[i]]).filter((p) => Number.isFinite(p[1]));
+    el('path', { d: pathD(pts.map((p) => x(p[0])), pts.map((p) => y(p[1]))), class: `line ${s.cls}` }, g);
+    if (dots) for (const p of pts) el('circle', { cx: x(p[0]), cy: y(p[1]), r: 4.5, class: `dot ${s.cls.split(' ')[0]}` }, g);
+  }
+  if (tip) {
+    const cross = el('line', { y1: 0, y2: ih, class: 'crosshair', visibility: 'hidden' }, g);
+    const overlay = el('rect', { x: 0, y: 0, width: iw, height: ih, class: 'hit' }, g);
+    overlay.addEventListener('mousemove', (e) => {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const loc = pt.matrixTransform(g.getScreenCTM().inverse());
+      const xv = x0 + (loc.x / iw) * (x1 - x0);
+      const s0 = series[0];
+      let k = 0;
+      for (let i = 0; i < s0.xs.length; i++) if (Math.abs(s0.xs[i] - xv) < Math.abs(s0.xs[k] - xv)) k = i;
+      cross.setAttribute('x1', x(s0.xs[k]));
+      cross.setAttribute('x2', x(s0.xs[k]));
+      cross.setAttribute('visibility', 'visible');
+      showTip(tip(k), e);
+    });
+    overlay.addEventListener('mouseleave', () => {
+      cross.setAttribute('visibility', 'hidden');
+      hideTip();
+    });
+  }
+  return svg;
+}
+
+// Rows of dots: one row per item, x = value (e.g. deviation from that corner's median).
+export function spreadChart(container, rows, { unit, xLabel, highlight }) {
+  const rowH = 30;
+  const m = { l: 60, r: 70, t: 10, b: 44 };
+  const H = m.t + m.b + rows.length * rowH;
+  const { g, iw } = frame(container, 760, H, m);
+  const vals = rows.flatMap((r) => r.points.map((p) => p.v));
+  const ext = Math.max(1, ...vals.map(Math.abs)) * 1.1;
+  const x = scale(-ext, ext, 0, iw);
+  const ih = rows.length * rowH;
+  for (const t of niceTicks(-ext, ext, 8)) {
+    el('line', { x1: x(t), x2: x(t), y1: 0, y2: ih, class: t === 0 ? 'zero' : 'grid' }, g);
+    el('text', { x: x(t), y: ih + 16, 'text-anchor': 'middle' }, g).textContent = (t > 0 ? '+' : '') + t;
+  }
+  el('text', { x: iw / 2, y: ih + 34, 'text-anchor': 'middle', class: 'axis-label' }, g).textContent = xLabel;
+  rows.forEach((r, k) => {
+    const cy = k * rowH + rowH / 2;
+    el('text', { x: -10, y: cy, 'text-anchor': 'end', 'dominant-baseline': 'middle', class: 'axis-tick' }, g).textContent = r.name;
+    el('text', { x: iw + 8, y: cy, 'dominant-baseline': 'middle', class: 'label' }, g).textContent = r.sd != null ? `±${r.sd.toFixed(1)} ${unit}` : 'n/a';
+    if (r.points.length > 1) {
+      const lo = Math.min(...r.points.map((p) => p.v));
+      const hi = Math.max(...r.points.map((p) => p.v));
+      el('line', { x1: x(lo), x2: x(hi), y1: cy, y2: cy, class: 'range' }, g);
+    }
+    for (const p of [...r.points].sort((p1, p2) => (p1.lap === highlight) - (p2.lap === highlight))) {
+      const isH = p.lap === highlight;
+      const c = el('circle', { cx: x(p.v), cy, r: isH ? 6.5 : 4.5, class: isH ? 'dot s1' : 'dot s1 soft-dot' }, g);
+      c.addEventListener('mousemove', (e) => showTip(`<b>${r.name}, lap ${p.lap}</b><br>${p.label}`, e));
+      c.addEventListener('mouseleave', hideTip);
+    }
+  });
+}
+
+// Friction circle: lateral g (x) against longitudinal g (y, braking up).
+export function frictionCircle(container, f, highlightLap, maxG = 2) {
+  const S = 440;
+  const pad = 40;
+  container.innerHTML = '';
+  const svg = el('svg', { viewBox: `0 0 ${S} ${S}`, class: 'chart fc', role: 'img', 'aria-label': 'Friction circle: lateral against longitudinal g' }, container);
+  const c = S / 2;
+  const k = (S / 2 - pad) / maxG;
+  for (let r = 0.5; r <= maxG + 1e-9; r += 0.5) {
+    el('circle', { cx: c, cy: c, r: r * k, class: 'grid-circle' }, svg);
+    el('text', { x: c + 4, y: c - r * k - 3, class: 'label muted' }, svg).textContent = `${r} g`;
+  }
+  el('line', { x1: pad, x2: S - pad, y1: c, y2: c, class: 'grid' }, svg);
+  el('line', { y1: pad, y2: S - pad, x1: c, x2: c, class: 'grid' }, svg);
+  el('text', { x: c, y: 16, 'text-anchor': 'middle', class: 'label' }, svg).textContent = 'Braking';
+  el('text', { x: c, y: S - 8, 'text-anchor': 'middle', class: 'label' }, svg).textContent = 'Accelerating';
+  el('text', { x: pad - 6, y: c - 8, 'text-anchor': 'start', class: 'label' }, svg).textContent = 'Left';
+  el('text', { x: S - pad + 6, y: c - 8, 'text-anchor': 'end', class: 'label' }, svg).textContent = 'Right';
+  const P = (lat, lon) => [c + lat * k, c - lon * k];
+  for (const p of f.pts) if (p.lap !== highlightLap) {
+    const [x, y] = P(p.lat, p.lon);
+    el('circle', { cx: x, cy: y, r: 1.6, class: 'fc-pt' }, svg);
+  }
+  for (const p of f.pts) if (p.lap === highlightLap) {
+    const [x, y] = P(p.lat, p.lon);
+    el('circle', { cx: x, cy: y, r: 2.2, class: 'fc-pt hi' }, svg);
+  }
+  const env = f.envelope.filter((e) => e.r > 0);
+  if (env.length > 3) {
+    const pts = env.map((e) => P(Math.cos(e.angle) * e.r, Math.sin(e.angle) * e.r));
+    el('path', { d: pathD(pts.map((p) => p[0]), pts.map((p) => p[1])) + 'Z', class: 'fc-env' }, svg);
+  }
+}

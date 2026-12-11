@@ -12,6 +12,13 @@ A static website that analyses go-kart telemetry exported from an **Alfano 6** l
    - per-corner minimum speed, braking point, entry/exit speed and g-forces;
    - consistency figures and plain-language recommendations;
    - a **corner deep-dive** for every corner: zoomed GPS line of any two laps over everywhere you drove, where braking started, how long the brakes were held, peak deceleration, coasting time, where acceleration resumed, a smooth throttle target, and a lap-by-lap table.
+   - lap-to-lap consistency of braking point, minimum speed, line and time in every corner;
+   - a friction circle (grip used under braking, cornering and combined);
+   - engine and gearing: RPM at each corner and at the end of each straight, rev-limiter detection, gearing advice;
+   - theoretical best laps compared: best sectors, Alfano's `lap_theorique.csv`, best of each corner, ideal;
+   - session trends (pace, corner speed, grip, top speed) with the recorded weather;
+   - temperatures, when water/exhaust sensors are fitted.
+3. **Compare sessions** (`compare.html`): every analysed session is saved in the browser; compare pace and corner times across sessions at the same track. Export/import as JSON to move between devices.
 
 Brake and throttle are **inferred**: the Alfano 6 has no pedal sensors. Braking is deceleration above 0.3 g (accelerometer plus change in GPS speed). Throttle is acceleration compared with the hardest acceleration seen at that speed in the session, adjusted for cornering load.
 

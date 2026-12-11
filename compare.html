@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kart Telemetry: compare sessions</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%81%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="index.html">Kart Telemetry</a>
+    <nav><a href="index.html">1. Race details</a><a href="analyze.html">2. Upload &amp; analyse</a><a href="compare.html" class="active">3. Compare sessions</a></nav>
+  </header>
+  <main>
+    <h1>Compare sessions</h1>
+    <p class="lead">Every session you analyse on this device is saved here (in your browser only). Pick a track to see how your pace, consistency and each corner change from session to session.</p>
+
+    <section class="card no-print">
+      <div class="actions">
+        <label style="flex-direction:row;align-items:center;gap:8px">Track <select id="track"></select></label>
+        <button class="btn secondary" id="export">Export sessions</button>
+        <label class="btn secondary" style="flex-direction:row">Import sessions<input type="file" id="import" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="hint" style="margin-top:8px">Export saves a small file with your session summaries, so you can move them to another computer or keep a backup. It doesn't contain the raw telemetry.</p>
+    </section>
+
+    <div id="need-more" class="na hidden" style="margin-bottom:20px"></div>
+
+    <section class="card" id="trend-card">
+      <h2>Pace across sessions</h2>
+      <div class="legend"><span><span class="sw s1"></span>Best lap</span><span><span class="sw s2"></span>Best of each corner</span><span><span class="sw s-muted"></span>Average lap</span></div>
+      <div id="chart-sessions"></div>
+    </section>
+
+    <section class="card">
+      <h2>Sessions</h2>
+      <div class="table-wrap"><table id="sessions"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Corner times across sessions</h2>
+      <p class="sub">Your best time through each corner in each session. Corners are matched by where they are on the lap, so sessions on a different layout won't line up.</p>
+      <div class="table-wrap"><table id="corners"></table></div>
+    </section>
+  </main>
+  <footer>Saved in this browser only. Nothing is uploaded.</footer>
+  <script type="module" src="js/compare.js"></script>
+</body>
+</html>

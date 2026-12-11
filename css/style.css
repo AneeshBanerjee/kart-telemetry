@@ -203,3 +203,24 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 30px
 #dd-table tr:hover td { background: var(--bg); }
 #dd-table tr.ideal-row td { font-style: italic; background: color-mix(in srgb, var(--s2) 6%, transparent); }
 .insights li.ideal { border-color: var(--s2); color: var(--text-2); }
+.chart .range { stroke: var(--s1-soft); stroke-width: 2; }
+.chart.fc .grid-circle { fill: none; stroke: var(--grid); }
+.chart.fc .fc-pt { fill: var(--muted); opacity: .35; }
+.chart.fc .fc-pt.hi { fill: var(--s1); opacity: .75; }
+.chart.fc .fc-env { fill: none; stroke: var(--s2); stroke-width: 2; stroke-linejoin: round; }
+.small-multiples { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+@media (max-width: 760px) { .small-multiples { grid-template-columns: 1fr; } }
+.small-multiples h3 { font-size: 14px; margin: 0; }
+.na { color: var(--text-2); background: var(--bg); border: 1px dashed var(--border); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+.notes { margin: 10px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; }
+.notes li { margin-bottom: 6px; }
+.seg-ctl { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg-ctl button { font: inherit; font-size: 13px; border: 0; background: var(--surface); color: var(--text-2); padding: 6px 12px; cursor: pointer; }
+.seg-ctl button.on { background: var(--text); color: var(--surface); }
+.bar-row { display: grid; grid-template-columns: 290px 1fr 90px; gap: 10px; align-items: center; font-size: 14px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.bar-row .bar { height: 14px; border-radius: 0 4px 4px 0; background: var(--s1-soft); }
+.bar-row.actual .bar { background: var(--s1); }
+.bar-row.ideal .bar, .bar-row.corners .bar { background: var(--s2); }
+.bar-row .how { display: block; color: var(--muted); font-size: 12px; }
+.bar-row .t { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .bar-row { grid-template-columns: 1fr 70px; } .bar-row .barwrap { display: none; } }
