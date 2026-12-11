@@ -189,7 +189,7 @@ function render(r) {
   renderAdvanced(r);
   if (replay) replay.stop();
   replay = createReplay($('replay'), r, { trackWidth: race.trackWidth });
-  $('replay-width').textContent = parseFloat(race.trackWidth) >= 4 ? race.trackWidth : '8';
+  $('replay-width').textContent = parseFloat(race.trackWidth) >= 4 ? race.trackWidth : '6';
 
   $('files-used').textContent = `Files read: ${r.fileNames.length}${r.software ? ` (exported with ${r.software})` : ''}.`;
   window.scrollTo(0, 0);

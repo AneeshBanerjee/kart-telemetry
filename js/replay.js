@@ -6,7 +6,7 @@
 // each detected corner and the braking boards mark where the reference lap
 // started braking. The camera rides along the selected lap's own GPS line.
 
-const DEFAULT_W = 8; // metres, approximate: Bayford Meadows does not publish its width
+const DEFAULT_W = 6; // metres, approximate: Bayford Meadows does not publish its width
 const EYE = 0.85; // metres above the track
 const VIEW = 160; // metres drawn ahead
 
@@ -29,29 +29,90 @@ export function createReplay(root, r, opts = {}) {
   const TRACK_W = parseFloat(opts.trackWidth) >= 4 ? parseFloat(opts.trackWidth) : DEFAULT_W;
   const L = r.L;
   const laps = r.valid;
-  // centre line: mean of every representative lap, smoothed
-  const cx = r.grid.map((i) => laps.reduce((s, n) => s + r.N[n].x[i], 0) / laps.length);
-  const cy = r.grid.map((i) => laps.reduce((s, n) => s + r.N[n].y[i], 0) / laps.length);
-  const CX = smooth(cx, 9);
-  const CY = smooth(cy, 9);
-  // left/right edges
-  const nx = [];
-  const ny = [];
-  for (let i = 0; i <= L; i++) {
-    const a = Math.max(0, i - 2);
-    const b = Math.min(L, i + 2);
-    const dx = CX[b] - CX[a];
-    const dy = CY[b] - CY[a];
-    const len = Math.hypot(dx, dy) || 1;
-    nx.push(-dy / len); // left normal
-    ny.push(dx / len);
+  // The average of all laps is the racing line, not the middle of the track.
+  // Rebuild the track centre so that line runs out-in-out: on the inside edge at
+  // each apex and towards the outside where each corner starts and ends.
+  const lx = smooth(r.grid.map((i) => laps.reduce((s, n) => s + r.N[n].x[i], 0) / laps.length), 9);
+  const ly = smooth(r.grid.map((i) => laps.reduce((s, n) => s + r.N[n].y[i], 0) / laps.length), 9);
+  const normals = (X, Y) => {
+    const ox = [];
+    const oy = [];
+    for (let i = 0; i <= L; i++) {
+      const a = Math.max(0, i - 2);
+      const b = Math.min(L, i + 2);
+      const dx = X[b] - X[a];
+      const dy = Y[b] - Y[a];
+      const len = Math.hypot(dx, dy) || 1;
+      ox.push(-dy / len); // left normal
+      oy.push(dx / len);
+    }
+    return [ox, oy];
+  };
+  const [lnx, lny] = normals(lx, ly);
+  const margin = Math.max(0.3, TRACK_W / 2 - 0.6); // kart centre ~0.6 m from the edge at the apex (wheels on the kerb)
+  const cornersR = r.segs.filter((q) => q.isCorner);
+  const target = {}; // wanted offset of the racing line from the centre at each key point
+  const addT = (i0, v) => {
+    const i = i0 % L;
+    target[i] = target[i] != null ? (target[i] + v) / 2 : v;
+  };
+  // geometric apex: tightest point of the average line inside each corner
+  const hd = (i) => Math.atan2(ly[Math.min(L, i + 4)] - ly[Math.max(0, i - 4)], lx[Math.min(L, i + 4)] - lx[Math.max(0, i - 4)]);
+  const curv = (i) => {
+    let d = hd(i + 3) - hd(i - 3);
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    return d;
+  };
+  for (const q of cornersR) {
+    const side = q.turn === 'right' ? -1 : 1; // left-normal sign of the inside
+    let gi = q.apex;
+    for (let i = Math.max(q.a + 5, q.apex - 30); i <= Math.min(q.b - 5, q.apex + 30); i++) if (curv(i) * side > curv(gi) * side) gi = i;
+    q.geoApex = gi;
+    addT(q.a, -side * margin * 0.8);
+    addT(gi, side * margin);
+    addT(q.b, -side * margin * 0.8);
   }
+  const kk = Object.keys(target).map(Number).sort((a, b) => a - b);
+  const keys = new Map(kk.map((k) => [k, target[k]]));
+  const build = () => {
+    const off = new Array(L + 1).fill(0);
+    for (let i = 0; i <= L; i++) {
+      let prev = kk[kk.length - 1] - L;
+      let next = kk[0] + L;
+      for (const k of kk) {
+        if (k <= i) prev = k;
+        else {
+          next = k;
+          break;
+        }
+      }
+      const vPrev = keys.get(((prev % L) + L) % L);
+      const vNext = keys.get(((next % L) + L) % L);
+      const t = next > prev ? (i - prev) / (next - prev) : 0;
+      off[i] = vPrev + (vNext - vPrev) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+    }
+    return [smooth(lx.map((x, i) => x - lnx[i] * off[i]), 9), smooth(ly.map((y, i) => y - lny[i] * off[i]), 9)];
+  };
+  let CX;
+  let CY;
+  // Smoothing softens the offsets, so correct the key points a few times until the line sits where wanted.
+  for (let it = 0; it < 6; it++) {
+    [CX, CY] = build();
+    const [cnx, cny] = normals(CX, CY);
+    for (const k of kk) {
+      const actual = (lx[k] - CX[k]) * cnx[k] + (ly[k] - CY[k]) * cny[k];
+      keys.set(k, keys.get(k) + (target[k] - actual) * 0.9);
+    }
+  }
+  const [nx, ny] = normals(CX, CY);
   const edge = (i, side) => [CX[i] + nx[i] * side * (TRACK_W / 2), CY[i] + ny[i] * side * (TRACK_W / 2)];
   const corners = r.segs.filter((s) => s.isCorner);
   const kerbAt = new Map(); // index -> side (+1 left, -1 right)
   for (const s of corners) {
     const side = s.turn === 'right' ? -1 : 1;
-    for (let i = Math.max(0, s.apex - 14); i <= Math.min(L, s.apex + 14); i++) kerbAt.set(i, side);
+    const ga = s.geoApex ?? s.apex;
+    for (let i = Math.max(0, ga - 14); i <= Math.min(L, ga + 14); i++) kerbAt.set(i, side);
   }
   // smoothed lap lines for the camera
   const lines = {};
