@@ -32,136 +32,150 @@
 
     <div id="report" class="hidden">
       <div id="warnings"></div>
-      <div class="tiles" id="tiles"></div>
+      <div class="kpis" id="tiles"></div>
+      <nav class="tabs no-print" id="tabs">
+        <button data-tab="overview" class="on">Overview</button>
+        <button data-tab="corners">Corners</button>
+        <button data-tab="driving">Consistency &amp; grip</button>
+        <button data-tab="engine">Engine</button>
+        <button data-tab="laps">Laps &amp; trends</button>
+      </nav>
 
-      <section class="card">
-        <h2>Recommendations</h2>
-        <ul class="recs" id="recs"></ul>
-      </section>
-
-      <section class="card">
-        <div class="chart-head"><h2>Lap times</h2></div>
-        <p class="sub" id="lap-sub"></p>
-        <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span><span><span class="sw bar-accent"></span>Best of each corner</span><span><span class="sw s-muted"></span>Alfano theoretical (best S1 + best S2)</span></div>
-        <div id="chart-laps"></div>
-        <div class="table-wrap" style="margin-top:14px"><table id="lap-table"></table></div>
-      </section>
-
-      <section class="card">
-        <div class="chart-head"><h2>Where the time goes</h2><span class="hint">Less time lost<span class="ramp"></span>more time lost</span></div>
-        <p class="sub" id="map-sub"></p>
-        <div class="two-col">
-          <div id="chart-map"></div>
-          <div class="table-wrap"><table id="seg-table"></table></div>
+      <div class="tab-panel" data-tab="overview">
+        <div class="dash-grid">
+          <section class="card recs-card">
+            <div class="chart-head"><h2>Recommendations</h2><span class="hint">Biggest gains first</span></div>
+            <ul class="recs" id="recs"></ul>
+          </section>
+          <section class="card">
+            <div class="chart-head"><h2>Where the time goes</h2><span class="hint">Less time lost<span class="ramp"></span>more time lost</span></div>
+            <p class="sub" id="map-sub"></p>
+            <div>
+              <div id="chart-map"></div>
+              <div class="table-wrap" style="margin-top:10px"><table id="seg-table" class="compact clickable"></table></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="chart-head"><h2>Lap times</h2></div>
+            <p class="sub" id="lap-sub"></p>
+            <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span><span><span class="sw bar-accent"></span>Best of each corner</span><span><span class="sw s-muted"></span>Alfano theoretical (best S1 + best S2)</span></div>
+            <div id="chart-laps"></div>
+          </section>
+          <section class="card" id="theory">
+            <h2>Theoretical best lap</h2>
+            <p class="sub">Different ways of adding up your best bits, compared with what you actually did.</p>
+            <div id="theory-bars"></div>
+            <ul class="notes" id="theory-notes"></ul>
+          </section>
         </div>
-      </section>
+      </div>
 
-      <section class="card">
-        <div class="chart-head">
-          <h2>Speed trace</h2>
-          <label class="no-print" style="flex-direction:row;align-items:center;gap:8px">Compare best lap with
-            <select id="compare"></select>
-          </label>
-        </div>
-        <p class="sub">Hover to read speeds and the running gap at any point on the lap.</p>
-        <div class="legend" id="trace-legend"></div>
-        <div id="chart-trace"></div>
-      </section>
-
-      <section class="card">
-        <h2>Corner by corner</h2>
-        <p class="sub">Minimum speed in each corner on every representative lap. The orange bar is the highest minimum speed you reached there.</p>
-        <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span><span><span class="sw bar-accent"></span>Best minimum speed</span></div>
-        <div id="chart-min"></div>
-        <h3 style="margin-top:18px">Braking and cornering on your best lap vs. your best pass</h3>
-        <div class="table-wrap"><table id="corner-table"></table></div>
-        <p class="hint">Braking point = where speed peaks before the corner. Exit speed is 40 m after the slowest point. Distances are metres from the timing line.</p>
-      </section>
-
-      <section class="card" id="deep-dive">
-        <h2>Corner deep-dive</h2>
-        <p class="sub">Pick a corner to see your line, where you braked, how long you held the brakes and how you got back on the power, against an <b>ideal</b> pass. The ideal joins your quickest entry (braking to the slowest point) and your quickest exit (slowest point onwards) from any lap, so its line, braking and throttle are all things you have already done. It is a realistic target built from your own driving, not a theoretical optimum. Click a row in the table to compare a different lap.</p>
-        <div class="corner-tabs no-print" id="dd-tabs"></div>
-        <div class="dd-controls no-print">
-          <label><span class="sw s1" style="width:14px;height:3px;display:inline-block"></span>Your lap <select id="dd-a"></select></label>
-          <label><span class="sw s2" style="width:14px;height:3px;display:inline-block"></span>Compare with <select id="dd-b"></select></label>
-        </div>
-        <div class="legend mk-legend"><span><span class="shape brake"></span>Braking starts</span><span><span class="shape apex"></span>Slowest point</span><span><span class="shape power"></span>Accelerating again</span><span><span class="sw s-muted"></span>Smooth throttle target (dashed)</span></div>
-        <div class="dd-grid">
-          <div>
-            <div id="dd-map"></div>
-            <ul class="insights" id="dd-insights"></ul>
+      <div class="tab-panel" data-tab="corners">
+        <section class="card" id="deep-dive">
+          <h2>Corner deep-dive</h2>
+          <p class="sub">Pick a corner to see your line, where you braked, how long you held the brakes and how you got back on the power, against an <b>ideal</b> pass. The ideal joins your quickest entry (braking to the slowest point) and your quickest exit (slowest point onwards) from any lap, so its line, braking and throttle are all things you have already done. It is a realistic target built from your own driving, not a theoretical optimum. Click a row in the table to compare a different lap.</p>
+          <div class="corner-tabs no-print" id="dd-tabs"></div>
+          <div class="dd-controls no-print">
+            <label><span class="sw s1" style="width:14px;height:3px;display:inline-block"></span>Your lap <select id="dd-a"></select></label>
+            <label><span class="sw s2" style="width:14px;height:3px;display:inline-block"></span>Compare with <select id="dd-b"></select></label>
           </div>
-          <div id="dd-traces"></div>
-        </div>
-        <h3 style="margin-top:18px" id="dd-table-title">Every lap through this corner</h3>
-        <div class="table-wrap"><table id="dd-table"></table></div>
-        <p class="hint">*Line at apex: metres inside (+) or outside (−) your best lap's line at the same point.</p>
-        <p class="hint">The Alfano logger has no brake or throttle sensor, so both are <b>inferred</b>. Braking is any stretch where the kart slows at more than 0.3 g (from the accelerometer and the change in GPS speed); the brake % scales that deceleration against the hardest stop of the session. Throttle % is how hard the kart is accelerating compared with the hardest acceleration you managed at that speed anywhere in the session. Cornering load and scrub also slow a kart, so a mid-corner "brake" can be tyre scrub. The line comes from 10 Hz GPS, accurate to roughly a metre. The grey band shows everywhere you drove across all laps, not the track edges.</p>
-      </section>
-
-      <section class="card" id="consistency">
-        <div class="chart-head"><h2>Lap-to-lap consistency</h2>
-          <div class="seg-ctl no-print" id="cons-ctl"><button data-m="brake" class="on">Braking point</button><button data-m="minSpeed">Minimum speed</button><button data-m="line">Line at apex</button><button data-m="time">Corner time</button></div>
-        </div>
-        <p class="sub" id="cons-sub"></p>
-        <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span></div>
-        <div id="chart-cons"></div>
-        <ul class="notes" id="cons-notes"></ul>
-      </section>
-
-      <section class="card" id="friction">
-        <h2>Grip used: friction circle</h2>
-        <p class="sub">Every 2 m of every lap plotted by lateral and longitudinal g. The further out the points, the more grip you are using. The orange outline is the most grip you reached in each direction this session.</p>
-        <div class="two-col">
-          <div>
-            <label class="no-print" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px">Highlight <select id="fc-lap"></select></label>
-            <div id="chart-fc"></div>
+          <div class="legend mk-legend"><span><span class="shape brake"></span>Braking starts</span><span><span class="shape apex"></span>Slowest point</span><span><span class="shape power"></span>Accelerating again</span><span><span class="sw s-muted"></span>Smooth throttle target (dashed)</span></div>
+          <div class="dd-grid">
+            <div>
+              <div id="dd-map"></div>
+              <ul class="insights" id="dd-insights"></ul>
+            </div>
+            <div id="dd-traces"></div>
           </div>
-          <div>
-            <div class="tiles" id="fc-tiles" style="grid-template-columns:1fr 1fr"></div>
-            <div class="table-wrap"><table id="fc-table"></table></div>
-            <ul class="notes" id="fc-notes"></ul>
+          <h3 style="margin-top:18px" id="dd-table-title">Every lap through this corner</h3>
+          <div class="table-wrap"><table id="dd-table"></table></div>
+          <p class="hint">*Line at apex: metres inside (+) or outside (−) your best lap's line at the same point.</p>
+          <p class="hint">The Alfano logger has no brake or throttle sensor, so both are <b>inferred</b>. Braking is any stretch where the kart slows at more than 0.3 g (from the accelerometer and the change in GPS speed); the brake % scales that deceleration against the hardest stop of the session. Throttle % is how hard the kart is accelerating compared with the hardest acceleration you managed at that speed anywhere in the session. Cornering load and scrub also slow a kart, so a mid-corner "brake" can be tyre scrub. The line comes from 10 Hz GPS, accurate to roughly a metre. The grey band shows everywhere you drove across all laps, not the track edges.</p>
+        </section>
+        <section class="card">
+          <h2>Corner by corner</h2>
+          <p class="sub">Minimum speed in each corner on every representative lap. The orange bar is the highest minimum speed you reached there.</p>
+          <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span><span><span class="sw bar-accent"></span>Best minimum speed</span></div>
+          <div id="chart-min"></div>
+          <h3 style="margin-top:18px">Braking and cornering on your best lap vs. your best pass</h3>
+          <div class="table-wrap"><table id="corner-table"></table></div>
+          <p class="hint">Braking point = where speed peaks before the corner. Exit speed is 40 m after the slowest point. Distances are metres from the timing line.</p>
+        </section>
+      </div>
+
+      <div class="tab-panel" data-tab="driving">
+          <section class="card" id="consistency">
+            <div class="chart-head"><h2>Lap-to-lap consistency</h2>
+              <div class="seg-ctl no-print" id="cons-ctl"><button data-m="brake" class="on">Braking point</button><button data-m="minSpeed">Minimum speed</button><button data-m="line">Line at apex</button><button data-m="time">Corner time</button></div>
+            </div>
+            <p class="sub" id="cons-sub"></p>
+            <div class="legend"><span><span class="sw dot-s1"></span>Best lap</span><span><span class="sw s1-soft"></span>Other laps</span></div>
+            <div id="chart-cons" style="max-width:900px"></div>
+            <ul class="notes" id="cons-notes"></ul>
+          </section>
+          <section class="card" id="friction">
+            <h2>Grip used: friction circle</h2>
+            <p class="sub">Every 2 m of every lap plotted by lateral and longitudinal g. The further out the points, the more grip you are using. The orange outline is the most grip you reached in each direction this session.</p>
+            <div class="two-col">
+              <div>
+                <label class="no-print" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px">Highlight <select id="fc-lap"></select></label>
+                <div id="chart-fc"></div>
+              </div>
+              <div>
+                <div class="tiles" id="fc-tiles" style="grid-template-columns:1fr 1fr"></div>
+                <div class="table-wrap"><table id="fc-table"></table></div>
+                <ul class="notes" id="fc-notes"></ul>
+              </div>
+            </div>
+          </section>
+      </div>
+
+      <div class="tab-panel" data-tab="engine">
+        <section class="card" id="engine">
+          <h2>Engine and gearing</h2>
+          <p class="sub" id="engine-sub"></p>
+          <div class="legend"><span><span class="sw s1"></span>RPM, best lap</span><span><span class="sw s-muted"></span>Session peak</span></div>
+          <div id="chart-rpm"></div>
+          <ul class="notes" id="engine-notes"></ul>
+          <div class="two-col" style="margin-top:12px">
+            <div class="table-wrap"><h3>RPM at the slowest point of each corner</h3><table id="rpm-corner"></table></div>
+            <div class="table-wrap"><h3>Peak RPM at the end of each straight</h3><table id="rpm-straight"></table></div>
           </div>
-        </div>
-      </section>
+        </section>
+        <section class="card" id="temps">
+          <h2>Temperatures</h2>
+          <div id="temps-body"></div>
+        </section>
+      </div>
 
-      <section class="card" id="engine">
-        <h2>Engine and gearing</h2>
-        <p class="sub" id="engine-sub"></p>
-        <div class="legend"><span><span class="sw s1"></span>RPM, best lap</span><span><span class="sw s-muted"></span>Session peak</span></div>
-        <div id="chart-rpm"></div>
-        <ul class="notes" id="engine-notes"></ul>
-        <div class="two-col" style="margin-top:12px">
-          <div class="table-wrap"><h3>RPM at the slowest point of each corner</h3><table id="rpm-corner"></table></div>
-          <div class="table-wrap"><h3>Peak RPM at the end of each straight</h3><table id="rpm-straight"></table></div>
-        </div>
-      </section>
-
-      <section class="card" id="theory">
-        <h2>Theoretical best lap</h2>
-        <p class="sub">Different ways of adding up your best bits, compared with what you actually did.</p>
-        <div id="theory-bars"></div>
-        <ul class="notes" id="theory-notes"></ul>
-      </section>
-
-      <section class="card" id="trends">
-        <h2>Session trends</h2>
-        <p class="sub">How pace and grip changed over the representative laps, with the weather the Alfano app recorded.</p>
-        <div class="small-multiples" id="trend-charts"></div>
-        <ul class="notes" id="trend-notes"></ul>
-        <div class="details-strip" id="weather" style="margin-top:12px"></div>
-      </section>
-
-      <section class="card" id="temps">
-        <h2>Temperatures</h2>
-        <div id="temps-body"></div>
-      </section>
-
-      <section class="card" id="method">
-        <h2>How this is worked out</h2>
-        <p class="sub" style="margin:0">Each lap's GPS trace is resampled onto a common 1 m distance grid. Corners are found automatically as the slowest points on your best lap; each corner runs from the speed peak before it (where braking starts) to the speed peak after it. Your fastest time through every corner, from any lap, is added up to give the best-of-each-corner lap. Laps more than 7% slower than your best (in/out laps, spins) and incomplete laps are left out. <span id="files-used"></span></p>
-      </section>
+      <div class="tab-panel" data-tab="laps">
+        <section class="card">
+          <div class="chart-head">
+            <h2>Speed trace</h2>
+            <label class="no-print" style="flex-direction:row;align-items:center;gap:8px">Compare best lap with
+              <select id="compare"></select>
+            </label>
+          </div>
+          <p class="sub">Hover to read speeds and the running gap at any point on the lap.</p>
+          <div class="legend" id="trace-legend"></div>
+          <div id="chart-trace"></div>
+        </section>
+          <section class="card">
+            <h2>Lap and sector times</h2>
+            <div class="table-wrap"><table id="lap-table"></table></div>
+          </section>
+          <section class="card" id="trends">
+            <h2>Session trends</h2>
+            <p class="sub">How pace and grip changed over the representative laps, with the weather the Alfano app recorded.</p>
+            <div class="small-multiples" id="trend-charts"></div>
+            <ul class="notes" id="trend-notes"></ul>
+            <div class="details-strip" id="weather" style="margin-top:12px"></div>
+          </section>
+        <section class="card" id="method">
+          <h2>How this is worked out</h2>
+          <p class="sub" style="margin:0">Each lap's GPS trace is resampled onto a common 1 m distance grid. Corners are found automatically as the slowest points on your best lap; each corner runs from the speed peak before it (where braking starts) to the speed peak after it. Your fastest time through every corner, from any lap, is added up to give the best-of-each-corner lap. Laps more than 7% slower than your best (in/out laps, spins) and incomplete laps are left out. <span id="files-used"></span></p>
+        </section>
+      </div>
 
       <div class="actions no-print">
         <button class="btn" id="print">Print / save as PDF</button>

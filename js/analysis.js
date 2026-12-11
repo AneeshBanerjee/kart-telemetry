@@ -373,7 +373,7 @@ export function recommend(r, opts = {}) {
     if (dMin >= 1) tips.push(`carry ${f1(dMin)} km/h more minimum speed (${f1(ref.minSpeed)} vs ${f1(me.minSpeed)} km/h)`);
     if (dExit >= 1.5) tips.push(`get back on the throttle earlier and straighten the exit: lap ${s.bestLap} was ${f1(dExit)} km/h faster 40 m after the apex`);
     if (dEntry >= 1.5 && dBrake < 3) tips.push(`arrive faster: lap ${s.bestLap} was ${f1(dEntry)} km/h quicker at the braking point, so the previous corner's exit matters here`);
-    if (!tips.length) tips.push(`the difference is spread through the corner rather than in one spot; compare the speed traces for laps ${bl} and ${s.bestLap} below`);
+    if (!tips.length) tips.push(`the difference is spread through the corner rather than in one spot; compare laps ${bl} and ${s.bestLap} in the corner deep-dive`);
     recs.push({
       kind: 'corner',
       corner: s.name,

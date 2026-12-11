@@ -32,6 +32,7 @@ input.addEventListener('change', () => input.files[0] && run(input.files[0]));
 $('print').addEventListener('click', () => window.print());
 $('again').addEventListener('click', () => {
   $('report').classList.add('hidden');
+  document.body.classList.remove('wide');
   $('upload-card').classList.remove('hidden');
   $('details-card').classList.remove('hidden');
   input.value = '';
@@ -84,6 +85,8 @@ const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '–');
 const f0 = (v) => (Number.isFinite(v) ? Math.round(v) : '–');
 
 function render(r) {
+  document.body.classList.add('wide');
+  setupTabs();
   $('upload-card').classList.add('hidden');
   $('details-card').classList.add('hidden');
   $('report').classList.remove('hidden');
@@ -102,19 +105,27 @@ function render(r) {
   // tiles
   const corners = r.segs.filter((s) => s.isCorner);
   const topLoss = [...corners].sort((a, b) => b.loss - a.loss)[0];
+  const th0 = r.segs.reduce((a, s) => a + (s.isCorner && s.ideal ? s.ideal.time : s.bestTime), 0);
+  const topSpd = Math.max(...r.valid.map((n) => Math.max(...r.N[n].spd)));
   const tiles = [
-    { k: 'Best lap', v: `${f2(r.best.time)} s`, d: `Lap ${r.best.lap} of ${r.lapTimes.length}` },
-    { k: 'Best of each corner', v: `${f2(r.theoreticalBest)} s`, d: `${f2(r.best.time - r.theoreticalBest)} s quicker than your best` },
-    r.alfanoTheoretical ? { k: 'Alfano theoretical', v: `${f2(r.alfanoTheoretical)} s`, d: 'Best sector 1 + best sector 2' } : null,
-    { k: 'Consistency', v: `±${f2(r.consistency.std)} s`, d: `Average ${f2(r.consistency.mean)} s over ${r.valid.length} laps` },
-    { k: 'Biggest gain', v: topLoss ? topLoss.name : '–', d: topLoss ? `${f2(topLoss.loss)} s on lap ${r.best.lap}` : '' },
-    { k: 'Track length (GPS)', v: `${r.L} m`, d: `${corners.length} corners found` },
+    { k: 'Best lap', v: `${f2(r.best.time)} s`, d: `Lap ${r.best.lap} of ${r.lapTimes.length}`, cls: 'hero' },
+    { k: 'Best of each corner', v: `${f2(r.theoreticalBest)} s`, d: `−${f2(r.best.time - r.theoreticalBest)} s available`, cls: 'accent' },
+    { k: 'Ideal lap', v: `${f2(th0)} s`, d: 'Best entries + best exits' },
+    r.alfanoTheoretical ? { k: 'Alfano theoretical', v: `${f2(r.alfanoTheoretical)} s`, d: 'Best S1 + best S2' } : null,
+    { k: 'Biggest gain', v: topLoss ? topLoss.name : '–', d: topLoss ? `${f2(topLoss.loss)} s · open corner` : '', cls: topLoss ? 'link' : '', corner: topLoss?.name },
+    { k: 'Consistency', v: `±${f2(r.consistency.std)} s`, d: `Avg ${f2(r.consistency.mean)} s, ${r.valid.length} laps` },
+    { k: 'Top speed', v: `${f1(topSpd)}`, d: `km/h · lap is ${r.L} m` },
   ].filter(Boolean);
-  $('tiles').innerHTML = tiles.map((t) => `<div class="tile"><div class="k">${t.k}</div><div class="v">${esc(t.v)}</div><div class="d">${esc(t.d)}</div></div>`).join('');
+  $('tiles').innerHTML = tiles.map((t) => `<div class="kpi ${t.cls || ''}" ${t.corner ? `data-corner="${t.corner}"` : ''}><div class="k">${t.k}</div><div class="v">${esc(t.v)}</div><div class="d">${esc(t.d)}</div></div>`).join('');
+  $('tiles').querySelectorAll('[data-corner]').forEach((t) => (t.onclick = () => openCorner(t.dataset.corner)));
 
   // recommendations
   const TAG = { headline: 'Potential', corner: 'Corner', consistency: 'Consistency', setup: 'Setup', context: 'Conditions' };
-  $('recs').innerHTML = r.recommendations.map((x) => `<li class="${x.kind}"><span class="tag">${TAG[x.kind]}</span><b>${esc(x.title)}</b><span>${esc(x.body)}</span></li>`).join('');
+  const SHOW = 5;
+  $('recs').innerHTML = r.recommendations.map((x, i) => `<li class="${x.kind}${i >= SHOW ? ' hidden more' : ''}" ${x.corner ? `data-corner="${x.corner}"` : ''}><span class="tag">${TAG[x.kind]}${x.corner ? ' · <a href="#">open corner</a>' : ''}</span><b>${esc(x.title)}</b><span>${esc(x.body)}</span></li>`).join('') +
+    (r.recommendations.length > SHOW ? `<li class="no-print" style="border:0"><button class="btn secondary" id="recs-more">Show all ${r.recommendations.length}</button></li>` : '');
+  $('recs').querySelectorAll('li[data-corner] a').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openCorner(a.closest('li').dataset.corner); }));
+  if ($('recs-more')) $('recs-more').onclick = () => { $('recs').querySelectorAll('li.more').forEach((li) => li.classList.remove('hidden')); $('recs-more').parentElement.remove(); };
 
   // lap times
   const excluded = r.lapTimes.filter((l) => !l.valid);
@@ -140,8 +151,10 @@ function render(r) {
   trackMap($('chart-map'), r);
   $('seg-table').innerHTML =
     `<tr><th>Section</th><th>Distance</th><th>Lap ${r.best.lap}</th><th>Best</th><th>Lost</th></tr>` +
-    r.segs.map((s) => `<tr><td>${s.name}</td><td>${s.a}–${s.b} m</td><td>${f2(s.times[r.best.lap])}</td><td>${f2(s.bestTime)} <span class="hint">L${s.bestLap}</span></td><td>${s.loss >= 0.005 ? f2(s.loss) : '–'}</td></tr>`).join('') +
+    r.segs.map((s) => `<tr ${s.isCorner ? `data-c="${s.name}" title="Open ${s.name} in the corner deep-dive"` : ''}><td>${s.name}</td><td>${s.a}–${s.b} m</td><td>${f2(s.times[r.best.lap])}</td><td>${f2(s.bestTime)} <span class="hint">L${s.bestLap}</span></td><td>${s.loss >= 0.005 ? f2(s.loss) : '–'}</td></tr>`).join('') +
     `<tr class="best"><td>Total</td><td></td><td>${f2(r.best.time)}</td><td>${f2(r.theoreticalBest)}</td><td>${f2(r.best.time - r.theoreticalBest)}</td></tr>`;
+
+  $('seg-table').querySelectorAll('tr[data-c]').forEach((tr) => (tr.onclick = () => openCorner(tr.dataset.c)));
 
   // speed trace
   const sel = $('compare');
@@ -391,4 +404,21 @@ function renderAdvanced(r) {
     for (const [k, nm] of [['t1', 'water'], ['t2', 'exhaust']]) if (te[k + 'Slope'] != null) tn.push(te[k + 'Slope'] > 0.02 ? `Lap times got slower as ${nm} temperature rose (about ${f2(te[k + 'Slope'])} s per °C).` : `No clear link between ${nm} temperature and lap time.`);
     $('temp-notes').innerHTML = tn.map((t) => `<li>${esc(t)}</li>`).join('');
   }
+}
+
+function showTab(name) {
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('on', p.dataset.tab === name));
+  history.replaceState(null, '', '#' + name);
+}
+function setupTabs() {
+  document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+  const h = location.hash.slice(1);
+  showTab(['overview', 'corners', 'driving', 'engine', 'laps'].includes(h) ? h : 'overview');
+}
+function openCorner(name) {
+  showTab('corners');
+  const b = document.querySelector(`#dd-tabs button[data-c="${name}"]`);
+  if (b) b.click();
+  window.scrollTo({ top: document.getElementById('tabs').offsetTop, behavior: 'smooth' });
 }
