@@ -3,6 +3,8 @@ import { analyseSession } from './analysis.js';
 import { lapTimesChart, trackMap, speedTrace, minSpeedChart, cornerLineMap, cornerTraces, lineChart, spreadChart, frictionCircle } from './charts.js';
 import { engineAnalysis, temperatureAnalysis, consistencyAnalysis, frictionAnalysis, theoreticalAnalysis, trendAnalysis, sessionSummary } from './advanced.js';
 import { smoothThrottle, cornerInsights } from './corners.js';
+import { createReplay } from './replay.js';
+let replay = null;
 import { loadRace, saveRace, addHistory, esc } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -185,6 +187,8 @@ function render(r) {
 
   deepDive(r, topLoss);
   renderAdvanced(r);
+  if (replay) replay.stop();
+  replay = createReplay($('replay'), r);
 
   $('files-used').textContent = `Files read: ${r.fileNames.length}${r.software ? ` (exported with ${r.software})` : ''}.`;
   window.scrollTo(0, 0);
@@ -407,6 +411,7 @@ function renderAdvanced(r) {
 }
 
 function showTab(name) {
+  if (replay && name !== 'replay') replay.stop();
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('on', p.dataset.tab === name));
   history.replaceState(null, '', '#' + name);
@@ -414,7 +419,7 @@ function showTab(name) {
 function setupTabs() {
   document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
   const h = location.hash.slice(1);
-  showTab(['overview', 'corners', 'driving', 'engine', 'laps'].includes(h) ? h : 'overview');
+  showTab(['overview', 'corners', 'driving', 'engine', 'laps', 'replay'].includes(h) ? h : 'overview');
 }
 function openCorner(name) {
   showTab('corners');

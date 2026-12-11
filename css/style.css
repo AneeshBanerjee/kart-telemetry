@@ -260,3 +260,11 @@ table.clickable tr[data-c]:hover td { background: var(--bg); }
 }
 @media print { .recs li.more { display: block !important; } }
 #chart-trace, #chart-rpm { max-width: 1100px; }
+.replay-wrap { position: relative; border-radius: 10px; overflow: hidden; background: #000; }
+.replay-canvas { display: block; width: 100%; height: auto; cursor: pointer; }
+.replay-mini { position: absolute; right: 14px; top: 14px; width: 18%; max-width: 200px; height: auto; }
+.replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px; }
+.replay-controls label { flex-direction: row; align-items: center; gap: 8px; }
+.replay-scrub { flex: 1; min-width: 200px; accent-color: var(--s1); }
+.replay-time { font-variant-numeric: tabular-nums; color: var(--text-2); min-width: 120px; }
+@media print { .tab-panel[data-tab="replay"] { display: none !important; } }

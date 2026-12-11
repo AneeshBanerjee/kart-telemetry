@@ -39,6 +39,7 @@
         <button data-tab="driving">Consistency &amp; grip</button>
         <button data-tab="engine">Engine</button>
         <button data-tab="laps">Laps &amp; trends</button>
+        <button data-tab="replay">Replay</button>
       </nav>
 
       <div class="tab-panel" data-tab="overview">
@@ -174,6 +175,14 @@
         <section class="card" id="method">
           <h2>How this is worked out</h2>
           <p class="sub" style="margin:0">Each lap's GPS trace is resampled onto a common 1 m distance grid. Corners are found automatically as the slowest points on your best lap; each corner runs from the speed peak before it (where braking starts) to the speed peak after it. Your fastest time through every corner, from any lap, is added up to give the best-of-each-corner lap. Laps more than 7% slower than your best (in/out laps, spins) and incomplete laps are left out. <span id="files-used"></span></p>
+        </section>
+      </div>
+
+      <div class="tab-panel" data-tab="replay">
+        <section class="card">
+          <div class="chart-head"><h2>Driver's-eye replay</h2><span class="hint">Click the view or press Play</span></div>
+          <p class="sub">Ride along any lap from the seat, racing a ghost of another lap. The ghost's time gap is measured at the same point on track. The circuit is rebuilt from your GPS: the centre line is the average of all your laps, drawn about 8 m wide, with kerbs on the inside of each corner and braking boards where the ghost lap (or your best lap) started braking. There is no real scenery or track edge data, so it is a schematic, not a video. Brake and gas are inferred from deceleration and acceleration.</p>
+          <div id="replay"></div>
         </section>
       </div>
 

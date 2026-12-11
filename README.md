@@ -18,6 +18,7 @@ A static website that analyses go-kart telemetry exported from an **Alfano 6** l
    - theoretical best laps compared: best sectors, Alfano's `lap_theorique.csv`, best of each corner, ideal;
    - session trends (pace, corner speed, grip, top speed) with the recorded weather;
    - temperatures, when water/exhaust sensors are fitted.
+   - a **driver's-eye replay** of any lap against a ghost of another, with live speed, RPM, inferred brake/gas, time gap and a mini-map; the track is rebuilt from the GPS (average line, ~8 m wide), so it is schematic.
 3. **Compare sessions** (`compare.html`): every analysed session is saved in the browser; compare pace and corner times across sessions at the same track. Export/import as JSON to move between devices.
 
 Brake and throttle are **inferred**: the Alfano 6 has no pedal sensors. Braking is deceleration above 0.3 g (accelerometer plus change in GPS speed). Throttle is acceleration compared with the hardest acceleration seen at that speed in the session, adjusted for cornering load.
